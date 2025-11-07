@@ -1,0 +1,148 @@
+<!-- Loading state -->
+<ng-container *ngIf="isLoadingState">
+  <div class="loading-overlay">
+    <div class="spinner"></div>
+    <p>Loading your dashboard...</p>
+  </div>
+</ng-container>
+
+<!-- Dashboard content -->
+<div class="dashboard" *ngIf="!isLoadingState">
+  <!-- Dashboard Header -->
+  <header class="dashboard-header">
+    <div class="header-content">
+      <div class="user-info" *ngIf="currentUser()">
+        <div class="user-avatar" [style.background-image]="'url(' + currentUser()?.avatar + ')'">
+          {{ !currentUser()?.avatar ? (currentUser()?.username || '')?.slice(0, 2)?.toUpperCase() : '' }}
+        </div>
+        <div>
+          <h2 class="dashboard-title">Welcome back, {{ currentUser()?.firstName || 'User' }}!</h2>
+          <p class="dashboard-subtitle">Here's your personalized task dashboard</p>
+        </div>
+      </div>
+      <h2 class="dashboard-title" *ngIf="!currentUser()">Task Overview</h2>
+    </div>
+    
+    <div class="header-actions">
+      <button class="add-task-btn" (click)="toggleAddForm()">
+        <span class="btn-icon">+</span>
+        Add Task
+      </button>
+    </div>
+  </header>
+
+  <!-- Statistics Section -->
+  <section class="stats-section">
+    <app-task-stats [stats]="stats()"></app-task-stats>
+  </section>
+
+  <!-- View Tabs -->
+  <section class="view-tabs">
+    <button 
+      class="tab-btn"
+      [class.active]="selectedView() === 'all'"
+      (click)="onViewChange('all')">
+      📊 All Tasks
+    </button>
+    
+    <button 
+      class="tab-btn"
+      [class.active]="selectedView() === 'today'"
+      (click)="onViewChange('today')">
+      📅 Today
+    </button>
+    
+    <button 
+      class="tab-btn"
+      [class.active]="selectedView() === 'week'"
+      (click)="onViewChange('week')">
+      📆 This Week
+    </button>
+    
+    <button 
+      class="tab-btn"
+      [class.active]="selectedView() === 'overdue'"
+      (click)="onViewChange('overdue')">
+      ⚠️ Overdue
+    </button>
+  </section>
+
+  <!-- Search and Filters Section -->
+  <section class="search-filters">
+    <div class="search-container">
+      <div class="search-input-wrapper">
+        <span class="search-icon">🔍</span>
+        <input 
+          type="text"
+          class="search-input"
+          placeholder="Search tasks..."
+          [value]="searchTerm()"
+          (input)="onSearchChange($any($event.target).value)">
+      </div>
+    </div>
+    
+    <div class="filters-container">
+      <app-task-filters 
+        [categories]="categories()" 
+        (filterChange)="onFilterChange($event)">
+      </app-task-filters>
+    </div>
+  </section>
+
+  <!-- Task Form Modal -->
+  <div class="modal" [class.show]="showAddForm()">
+    <div class="modal-content">
+      <app-task-form 
+        [userId]="currentUser()?.id || ''"
+        (taskAdded)="onTaskAdded()" 
+        (canceled)="showAddForm.set(false)">
+      </app-task-form>
+    </div>
+  </div>
+
+  <!-- Tasks Section -->
+  <section class="tasks-section">
+    <div class="section-header">
+      <h3 class="section-title">
+        {{ selectedView() === 'all' ? 'All Tasks' :
+           selectedView() === 'today' ? 'Today\'s Tasks' :
+           selectedView() === 'week' ? 'This Week\'s Tasks' :
+           'Overdue Tasks' }}
+        <span class="task-count">({{ tasks().length }})</span>
+      </h3>
+      
+      <button 
+        class="clear-filters-btn"
+        (click)="onClearFilters()"
+        *ngIf="hasActiveFilters()">
+        🗑️ Clear Filters
+      </button>
+    </div>
+    
+    <div class="tasks-grid" *ngIf="tasks().length > 0; else noTasks">
+      <app-task-card 
+        *ngFor="let task of tasks()"
+        [task]="task"
+        (statusToggle)="onTaskStatusToggle($event)"
+        (taskUpdate)="onTaskUpdated($event)"
+        (taskDelete)="onTaskDeleted($event)">
+      </app-task-card>
+    </div>
+    
+    <ng-template #noTasks>
+      <div class="no-tasks">
+        <div class="no-tasks-icon">📝</div>
+        <h3 class="no-tasks-title">No tasks found</h3>
+        <p class="no-tasks-message">
+          {{ selectedView() === 'all' ? 'Create your first task to get started!' :
+             selectedView() === 'today' ? 'No tasks scheduled for today.' :
+             selectedView() === 'week' ? 'No tasks scheduled for this week.' :
+             'Great! You have no overdue tasks.' }}
+        </p>
+        <button class="add-first-task-btn" (click)="toggleAddForm()">
+          + Add Your First Task
+        </button>
+      </div>
+    </ng-template>
+  </section>
+</div>

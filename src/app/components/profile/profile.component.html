@@ -1,0 +1,255 @@
+<div class="profile-container">
+  <div class="profile-header">
+    <button class="back-btn" (click)="onBackToDashboard()">
+      <span class="btn-icon">←</span>
+      Back to Dashboard
+    </button>
+    <h1 class="profile-title">User Profile</h1>
+    <button class="logout-btn" (click)="onLogout()">
+      <span class="btn-icon">🚪</span>
+      Logout
+    </button>
+  </div>
+
+  <!-- Success Message -->
+  <div class="success-message" *ngIf="showSuccessMessage()">
+    <div class="success-icon">✅</div>
+    <div class="success-text">Profile updated successfully!</div>
+  </div>
+
+  <div class="profile-content">
+    <!-- Profile Information Section -->
+    <section class="profile-section">
+      <div class="section-header">
+        <h2 class="section-title">Profile Information</h2>
+        <button 
+          class="edit-btn"
+          (click)="toggleEdit()"
+          [class.editing]="isEditing()">
+          <span class="btn-icon">{{ isEditing() ? '✕' : '✏️' }}</span>
+          {{ isEditing() ? 'Cancel' : 'Edit' }}
+        </button>
+      </div>
+
+      <div class="profile-info">
+        <!-- Avatar Section -->
+        <div class="avatar-section">
+          <div class="avatar-wrapper">
+            <img 
+              [src]="avatar() || currentUser?.avatar" 
+              [alt]="fullName"
+              class="user-avatar"
+              *ngIf="avatar() || currentUser?.avatar">
+            <div class="avatar-placeholder" *ngIf="!avatar() && !currentUser?.avatar">
+              {{ fullName.charAt(0) }}{{ fullName.charAt(fullName.length - 1) }}
+            </div>
+          </div>
+          <button 
+            class="generate-avatar-btn"
+            (click)="generateNewAvatar()"
+            *ngIf="isEditing()">
+            <span class="btn-icon">🎨</span>
+            Generate New Avatar
+          </button>
+        </div>
+
+        <!-- Profile Form -->
+        <div class="profile-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="firstName" class="form-label">First Name</label>
+              <input 
+                type="text" 
+                id="firstName"
+                class="form-input"
+                [(ngModel)]="firstName"
+                name="firstName"
+                [readonly]="!isEditing()"
+                [class.readonly]="!isEditing()"
+                placeholder="Enter first name">
+            </div>
+
+            <div class="form-group">
+              <label for="lastName" class="form-label">Last Name</label>
+              <input 
+                type="text" 
+                id="lastName"
+                class="form-input"
+                [(ngModel)]="lastName"
+                name="lastName"
+                [readonly]="!isEditing()"
+                [class.readonly]="!isEditing()"
+                placeholder="Enter last name">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="username" class="form-label">Username</label>
+              <input 
+                type="text" 
+                id="username"
+                class="form-input"
+                [(ngModel)]="username"
+                name="username"
+                [readonly]="!isEditing()"
+                [class.readonly]="!isEditing()"
+                placeholder="Enter username">
+            </div>
+
+            <div class="form-group">
+              <label for="email" class="form-label">Email Address</label>
+              <input 
+                type="email" 
+                id="email"
+                class="form-input"
+                [(ngModel)]="email"
+                name="email"
+                [readonly]="!isEditing()"
+                [class.readonly]="!isEditing()"
+                placeholder="Enter email address">
+            </div>
+          </div>
+
+          <!-- Save Profile Button -->
+          <div class="form-actions" *ngIf="isEditing()">
+            <button 
+              type="button"
+              class="save-btn"
+              (click)="saveProfile()"
+              [disabled]="!isValid || isSaving()">
+              <span class="btn-content" *ngIf="!isSaving()">
+                <span class="btn-icon">💾</span>
+                Save Profile
+              </span>
+              <span class="btn-content" *ngIf="isSaving()">
+                <span class="btn-spinner">⟳</span>
+                Saving...
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- User Statistics Section -->
+    <section class="profile-section">
+      <h2 class="section-title">Account Information</h2>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon">📅</div>
+          <div class="stat-content">
+            <div class="stat-label">Member Since</div>
+            <div class="stat-value">{{ memberSince }}</div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon">🕒</div>
+          <div class="stat-content">
+            <div class="stat-label">Last Login</div>
+            <div class="stat-value">{{ lastLogin }}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Preferences Section -->
+    <section class="profile-section">
+      <div class="section-header">
+        <h2 class="section-title">Preferences</h2>
+        <button 
+          class="save-preferences-btn"
+          (click)="savePreferences()"
+          [disabled]="isSaving()">
+          <span class="btn-content" *ngIf="!isSaving()">
+            <span class="btn-icon">💾</span>
+            Save Preferences
+          </span>
+          <span class="btn-content" *ngIf="isSaving()">
+            <span class="btn-spinner">⟳</span>
+            Saving...
+          </span>
+        </button>
+      </div>
+
+      <div class="preferences-grid">
+        <!-- Theme Preference -->
+        <div class="preference-group">
+          <label class="preference-label">Theme</label>
+          <select 
+            class="preference-select"
+            [(ngModel)]="theme"
+            name="theme">
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="auto">Auto (System)</option>
+          </select>
+        </div>
+
+        <!-- Default View -->
+        <div class="preference-group">
+          <label class="preference-label">Default View</label>
+          <select 
+            class="preference-select"
+            [(ngModel)]="defaultView"
+            name="defaultView">
+            <option value="all">All Tasks</option>
+            <option value="today">Today</option>
+            <option value="week">This Week</option>
+            <option value="overdue">Overdue</option>
+          </select>
+        </div>
+
+        <!-- Default Priority -->
+        <div class="preference-group">
+          <label class="preference-label">Default Priority</label>
+          <select 
+            class="preference-select"
+            [(ngModel)]="defaultPriority"
+            name="defaultPriority">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Notification Preferences -->
+      <div class="notification-preferences">
+        <h3 class="subsection-title">Notifications</h3>
+        <div class="notification-options">
+          <label class="checkbox-wrapper">
+            <input 
+              type="checkbox" 
+              [(ngModel)]="emailNotifications"
+              name="emailNotifications"
+              class="checkbox-input">
+            <span class="checkbox-custom"></span>
+            <span class="checkbox-label">Email Notifications</span>
+          </label>
+
+          <label class="checkbox-wrapper">
+            <input 
+              type="checkbox" 
+              [(ngModel)]="pushNotifications"
+              name="pushNotifications"
+              class="checkbox-input">
+            <span class="checkbox-custom"></span>
+            <span class="checkbox-label">Push Notifications</span>
+          </label>
+
+          <label class="checkbox-wrapper">
+            <input 
+              type="checkbox" 
+              [(ngModel)]="reminderNotifications"
+              name="reminderNotifications"
+              class="checkbox-input">
+            <span class="checkbox-custom"></span>
+            <span class="checkbox-label">Task Reminders</span>
+          </label>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

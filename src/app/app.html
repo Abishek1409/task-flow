@@ -1,0 +1,42 @@
+<div class="app-container">
+  <!-- Show navigation only when authenticated -->
+  <header *ngIf="authService.isAuthenticated()" class="app-header">
+    <div class="header-left">
+      <h1 class="app-title">{{ title() }}</h1>
+    </div>
+    
+    <nav class="header-nav">
+      <button 
+        class="nav-btn"
+        routerLink="/dashboard"
+        routerLinkActive="active">
+        📊 Dashboard
+      </button>
+      
+      <button 
+        class="nav-btn"
+        routerLink="/profile"
+        routerLinkActive="active">
+        👤 Profile
+      </button>
+    </nav>
+    
+    <div class="header-right">
+      <div class="user-info">
+        <span class="user-avatar" *ngIf="authService.user()?.avatar">
+          <img [src]="authService.user()?.avatar" [alt]="authService.user()?.firstName">
+        </span>
+        <span class="user-name">{{ authService.user()?.firstName }} {{ authService.user()?.lastName }}</span>
+      </div>
+      
+      <button class="logout-btn" (click)="onLogout()">
+        🚪 Logout
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="app-main">
+    <router-outlet></router-outlet>
+  </main>
+</div>

@@ -1,0 +1,210 @@
+<div class="register-container">
+  <div class="register-card">
+    <!-- Header -->
+    <div class="register-header">
+      <div class="logo">
+        <span class="logo-icon">📋</span>
+        <h1 class="logo-title">TaskFlow</h1>
+      </div>
+      <p class="register-subtitle">Create your account to get started</p>
+    </div>
+
+    <!-- Error Display -->
+    <div class="error-message" *ngIf="serverError()">
+      <div class="error-icon">⚠️</div>
+      <div class="error-text">{{ serverError() }}</div>
+    </div>
+
+    <!-- Validation Errors -->
+    <div class="validation-errors" *ngIf="showValidationErrors() && validationErrors.length > 0">
+      <div class="error-icon">⚠️</div>
+      <div class="error-content">
+        <h4 class="error-title">Please fix the following errors:</h4>
+        <ul class="error-list">
+          <li *ngFor="let error of validationErrors">{{ error }}</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Registration Form -->
+    <form (ngSubmit)="onSubmit()" class="register-form">
+      <!-- Name Fields Row -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="firstName" class="form-label required">First Name</label>
+          <div class="input-wrapper">
+            <span class="input-icon">👤</span>
+            <input 
+              type="text" 
+              id="firstName"
+              class="form-input"
+              [class.error]="showValidationErrors() && (!firstName() || !firstName().trim())"
+              [ngModel]="firstName()"
+              (ngModelChange)="firstName.set($event)"
+              name="firstName"
+              placeholder="Enter first name"
+              autocomplete="given-name"
+              required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="lastName" class="form-label required">Last Name</label>
+          <div class="input-wrapper">
+            <span class="input-icon">👤</span>
+            <input 
+              type="text" 
+              id="lastName"
+              class="form-input"
+              [class.error]="showValidationErrors() && (!lastName() || !lastName().trim())"
+              [ngModel]="lastName()"
+              (ngModelChange)="lastName.set($event)"
+              name="lastName"
+              placeholder="Enter last name"
+              autocomplete="family-name"
+              required>
+          </div>
+        </div>
+      </div>
+
+      <!-- Email and Username Row -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="email" class="form-label required">Email Address</label>
+          <div class="input-wrapper">
+            <span class="input-icon">📧</span>
+            <input 
+              type="email" 
+              id="email"
+              
+              class="form-input"
+              [class.error]="showValidationErrors() && (!email() || !email().trim() || !isValidEmail(email().trim()))"
+              [ngModel]="email()"
+              (ngModelChange)="email.set($event)"
+              name="email"
+              placeholder="Enter your email"
+              autocomplete="email"
+              required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="username" class="form-label required">Username</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🏷️</span>
+            <input 
+              type="text" 
+              id="username"
+              class="form-input"
+              [class.error]="showValidationErrors() && (!username() || !username().trim() || username().trim().length < 3)"
+              [ngModel]="username()"
+              (ngModelChange)="username.set($event)"
+              name="username"
+              placeholder="Choose a username"
+              autocomplete="username"
+              required>
+          </div>
+        </div>
+      </div>
+
+      <!-- Password Fields Row -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="password" class="form-label required">Password</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔒</span>
+            <input 
+              [type]="showPassword() ? 'text' : 'password'"
+              id="password"
+              class="form-input"
+              [class.error]="showValidationErrors() && (!password() || password().length < 6)"
+              [ngModel]="password()"
+              (ngModelChange)="password.set($event)"
+              name="password"
+              placeholder="Create a password"
+              autocomplete="new-password"
+              required>
+            <button 
+              type="button"
+              class="password-toggle"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
+              <span class="toggle-icon">{{ showPassword() ? '👁️' : '👁️‍🗨️' }}</span>
+            </button>
+          </div>
+          <small class="form-help">Must be at least 6 characters long</small>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword" class="form-label required">Confirm Password</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔒</span>
+            <input 
+              [type]="showConfirmPassword() ? 'text' : 'password'"
+              id="confirmPassword"
+              class="form-input"
+              [class.error]="showValidationErrors() && (!confirmPassword() || password() !== confirmPassword())"
+              [ngModel]="confirmPassword()"
+              (ngModelChange)="confirmPassword.set($event)"
+              name="confirmPassword"
+              placeholder="Confirm your password"
+              autocomplete="new-password"
+              required>
+            <button 
+              type="button"
+              class="password-toggle"
+              (click)="toggleConfirmPasswordVisibility()"
+              [attr.aria-label]="showConfirmPassword() ? 'Hide password' : 'Show password'">
+              <span class="toggle-icon">{{ showConfirmPassword() ? '👁️' : '👁️‍🗨️' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <button 
+        type="submit" 
+        class="register-btn"
+        [disabled]="!isValid || isSubmitting()">
+        <span class="btn-content" *ngIf="!isSubmitting()">
+          <span class="btn-icon">🚀</span>
+          Create Account
+        </span>
+        <span class="btn-content" *ngIf="isSubmitting()">
+          <span class="btn-spinner">⟳</span>
+          Creating Account...
+        </span>
+      </button>
+
+      <!-- Demo Registration Button -->
+      <button 
+        type="button"
+        class="demo-register-btn"
+        (click)="onDemoRegister()"
+        [disabled]="isSubmitting()">
+        <span class="btn-icon">🎯</span>
+        Try Demo Registration
+      </button>
+    </form>
+
+    <!-- Footer -->
+    <div class="register-footer">
+      <p class="footer-text">
+        Already have an account? 
+        <button 
+          type="button"
+          class="login-link"
+          (click)="onLoginClick()">
+          Sign in
+        </button>
+      </p>
+    </div>
+  </div>
+
+  <!-- Background Decoration -->
+  <div class="background-decoration">
+    <div class="decoration-circle circle-1"></div>
+    <div class="decoration-circle circle-2"></div>
+    <div class="decoration-circle circle-3"></div>
+  </div>
+</div>

@@ -1,0 +1,60 @@
+<div class="stats-grid">
+  <!-- Total Tasks -->
+  <div class="stat-card total-tasks">
+    <div class="stat-icon">📊</div>
+    <div class="stat-content">
+      <div class="stat-value">{{ stats.total }}</div>
+      <div class="stat-label">Total Tasks</div>
+    </div>
+  </div>
+
+  <!-- Pending Tasks -->
+  <div class="stat-card pending-tasks">
+    <div class="stat-icon">⏳</div>
+    <div class="stat-content">
+      <div class="stat-value">{{ stats.pending }}</div>
+      <div class="stat-label">Pending</div>
+    </div>
+  </div>
+
+  <!-- In Progress Tasks -->
+  <div class="stat-card in-progress-tasks">
+    <div class="stat-icon">🔄</div>
+    <div class="stat-content">
+      <div class="stat-value">{{ stats.inProgress }}</div>
+      <div class="stat-label">In Progress</div>
+    </div>
+  </div>
+
+  <!-- Completed Tasks -->
+  <div class="stat-card completed-tasks">
+    <div class="stat-icon">✅</div>
+    <div class="stat-content">
+      <div class="stat-value">{{ stats.completed }}</div>
+      <div class="stat-label">Completed</div>
+    </div>
+  </div>
+
+  <!-- Overdue Tasks -->
+  <div class="stat-card overdue-tasks" [class.has-overdue]="stats.overdue > 0">
+    <div class="stat-icon">⚠️</div>
+    <div class="stat-content">
+      <div class="stat-value">{{ stats.overdue }}</div>
+      <div class="stat-label">Overdue</div>
+    </div>
+  </div>
+
+  <!-- Completion Rate -->
+  <div class="stat-card completion-rate">
+    <div class="stat-icon">📈</div>
+    <div class="stat-content">
+      <div class="stat-value">{{ stats.completionRate | number:'1.0-0' }}%</div>
+      <div class="stat-label">Completion Rate</div>
+      <div class="progress-bar">
+        <div 
+          class="progress-fill"
+          [style.width]="getProgressWidth(stats.completionRate)"
+          [style.background-color]="getCompletionColor(stats.completionRate)">
+        </div>
+  </div>
+</div>

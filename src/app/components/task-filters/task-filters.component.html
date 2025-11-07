@@ -1,0 +1,56 @@
+<div class="filters-container">
+  <div class="filters-row">
+    <!-- Priority Filter -->
+    <div class="filter-group">
+      <label class="filter-label">Priority</label>
+      <select 
+        class="filter-select"
+        [value]="priorityFilter()"
+        (change)="onPriorityChange($any($event.target).value)">
+        <option value="">All Priorities</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+    </div>
+
+    <!-- Status Filter -->
+    <div class="filter-group">
+      <label class="filter-label">Status</label>
+      <select 
+        class="filter-select"
+        [value]="statusFilter()"
+        (change)="onStatusChange($any($event.target).value)">
+        <option value="">All Statuses</option>
+        <option value="pending">Pending</option>
+        <option value="in-progress">In Progress</option>
+        <option value="completed">Completed</option>
+      </select>
+    </div>
+
+    <!-- Category Filter -->
+    <div class="filter-group">
+      <label class="filter-label">Category</label>
+      <select 
+        class="filter-select"
+        [value]="categoryFilter()"
+        (change)="onCategoryChange($any($event.target).value)">
+        <option value="">All Categories</option>
+        <option *ngFor="let category of categories" [value]="category">
+          {{ category }}
+        </option>
+      </select>
+    </div>
+
+    <!-- Clear Filters Button -->
+    <div class="filter-group">
+      <label class="filter-label">&nbsp;</label>
+      <button 
+        class="clear-filters-btn"
+        (click)="clearFilters()"
+        [disabled]="!hasActiveFilters()">
+        Clear Filters
+      </button>
+    </div>
+  </div>
+</div>
