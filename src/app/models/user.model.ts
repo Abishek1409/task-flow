@@ -49,6 +49,10 @@ export interface UserActivity {
 
 export interface UserPreferences {
   theme: 'light' | 'dark' | 'auto';
+  /** BCP-47 language for voice input, e.g. en-IN, ta-IN. */
+  voiceLanguage: string;
+  /** whisper = record then transcribe on the server (accurate); browser = live built-in recognition. */
+  voiceEngine: 'whisper' | 'browser';
   notifications: {
     email: boolean;
     push: boolean;
@@ -56,7 +60,7 @@ export interface UserPreferences {
   };
   defaultView: 'all' | 'today' | 'week' | 'overdue';
   defaultPriority: 'low' | 'medium' | 'high';
-  dashboard: {
+  dashboard?: {
     layout: DashboardLayout;
     quickActions: string[];
     recentItemsLimit: number;

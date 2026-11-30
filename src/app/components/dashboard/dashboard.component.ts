@@ -1,12 +1,12 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { TaskService } from '../../services/task.service';
 import { AuthService } from '../../services/auth.service';
-import { DashboardService } from '../../services/dashboard.service';
 import { ToastService } from '../../services/toast.service';
 import { UtilsService } from '../../services/utils.service';
 import { Task, TaskFilter, TaskInput, TaskView } from '../../models/task.model';
 import { parseVoiceTask } from '../../services/voice-task-parser';
 import { VoiceInputComponent } from '../voice-input/voice-input.component';
+import { IconComponent } from '../icon/icon.component';
 import { SpeechService } from '../../services/speech.service';
 import { TaskCardComponent } from '../task-card/task-card.component';
 import { TaskFormComponent } from '../task-form/task-form.component';
@@ -18,14 +18,13 @@ const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [TaskCardComponent, TaskFormComponent, TaskStatsComponent, TaskFiltersComponent, VoiceInputComponent],
+  imports: [TaskCardComponent, TaskFormComponent, TaskStatsComponent, TaskFiltersComponent, VoiceInputComponent, IconComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
 export class DashboardComponent implements OnInit {
   private taskService = inject(TaskService);
   private authService = inject(AuthService);
-  private dashboardService = inject(DashboardService);
   private toast = inject(ToastService);
   private speech = inject(SpeechService);
   private utilsService = inject(UtilsService);
@@ -54,16 +53,15 @@ export class DashboardComponent implements OnInit {
   });
 
   protected readonly views: { id: TaskView; label: string }[] = [
-    { id: 'all', label: '📊 All Tasks' },
-    { id: 'today', label: '📅 Today' },
-    { id: 'week', label: '📆 This Week' },
-    { id: 'overdue', label: '⚠️ Overdue' }
+    { id: 'all', label: 'All' },
+    { id: 'today', label: 'Today' },
+    { id: 'week', label: 'This week' },
+    { id: 'overdue', label: 'Overdue' }
   ];
 
   ngOnInit(): void {
     const view = this.currentUser()?.preferences.defaultView ?? 'all';
     this.onViewChange(view);
-    this.dashboardService.trackDashboardVisit();
     // Short skeleton so the stagger animation has something to replace.
     setTimeout(() => this.isLoading.set(false), 250);
   }
@@ -266,6 +264,6 @@ export class DashboardComponent implements OnInit {
   }
 
   protected sectionTitle(): string {
-    return { all: 'All Tasks', today: "Today's Tasks", week: "This Week's Tasks", overdue: 'Overdue Tasks' }[this.selectedView()];
+    return { all: 'All tasks', today: 'Due today', week: 'Due this week', overdue: 'Overdue' }[this.selectedView()];
   }
 }

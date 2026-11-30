@@ -1,9 +1,12 @@
-<div class="filters-container">
+<div class="filters-container" [class.open]="open()">
+  <button type="button" class="filters-toggle btn-secondary" (click)="open.set(!open())" [attr.aria-expanded]="open()">
+    Filters and sort @if (activeCount()) { <span class="badge mono">{{ activeCount() }}</span> }
+  </button>
   <div class="filters-row">
     <div class="filter-group">
       <label class="filter-label" for="f-priority">Priority</label>
       <select id="f-priority" class="filter-select" [value]="filter().priority ?? ''" (change)="onPriorityChange($any($event.target).value)">
-        <option value="">All Priorities</option>
+        <option value="">All priorities</option>
         <option value="high">High</option>
         <option value="medium">Medium</option>
         <option value="low">Low</option>
@@ -13,9 +16,9 @@
     <div class="filter-group">
       <label class="filter-label" for="f-status">Status</label>
       <select id="f-status" class="filter-select" [value]="filter().status ?? ''" (change)="onStatusChange($any($event.target).value)">
-        <option value="">All Statuses</option>
+        <option value="">All statuses</option>
         <option value="pending">Pending</option>
-        <option value="in-progress">In Progress</option>
+        <option value="in-progress">In progress</option>
         <option value="completed">Completed</option>
       </select>
     </div>
@@ -23,7 +26,7 @@
     <div class="filter-group">
       <label class="filter-label" for="f-category">Category</label>
       <select id="f-category" class="filter-select" [value]="filter().category ?? ''" (change)="onCategoryChange($any($event.target).value)">
-        <option value="">All Categories</option>
+        <option value="">All categories</option>
         @for (category of categories; track category) {
           <option [value]="category" [selected]="category === filter().category">{{ category }}</option>
         }
@@ -33,7 +36,7 @@
     <div class="filter-group">
       <label class="filter-label" for="f-sort">Sort by</label>
       <select id="f-sort" class="filter-select" [value]="filter().sortBy ?? 'smart'" (change)="onSortChange($any($event.target).value)">
-        <option value="smart">Smart (priority + due)</option>
+        <option value="smart">Smart</option>
         <option value="dueDate">Due date</option>
         <option value="priority">Priority</option>
         <option value="created">Newest first</option>
@@ -43,7 +46,7 @@
 
     <div class="filter-group">
       <span class="filter-label">&nbsp;</span>
-      <button type="button" class="clear-filters-btn" (click)="clearFilters()" [disabled]="!hasActiveFilters()">Clear Filters</button>
+      <button type="button" class="clear-filters-btn" (click)="clearFilters()" [disabled]="!hasActiveFilters()">Clear filters</button>
     </div>
   </div>
 </div>

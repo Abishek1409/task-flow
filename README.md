@@ -17,8 +17,9 @@ A comprehensive task management application built with Angular 20, featuring use
 - **Pin, duplicate, cycle status**: Click a status chip to go pending → in progress → completed
 - **Bulk actions**: Clear all completed tasks (undoable)
 - **Import / export**: Back up your tasks to JSON and restore them (validated, max 2 MB)
-- **Voice input (speech-to-text)**: Tap 🎤 next to the title, description, notes or checklist to dictate,
-  with a live preview of the words as they're heard. On the dashboard, **"Speak a task"** turns a sentence like
+- **Voice input (speech-to-text)**: Tap the mic next to the title, description, notes or checklist to dictate.
+  Accurate mode records a clip and transcribes it with Whisper (like Handy); live mode shows words as you speak.
+  Pick your language (English India, Tamil, Hindi, Telugu, Malayalam, Kannada…) in Profile. On the dashboard, **"Speak a task"** turns a sentence like
   *"pay rent on Friday, urgent, for finance"* into a pre-filled task (title, due date, priority, category)
   for you to confirm. Works in Chrome and Edge.
 - **Reminders**: In-app reminders when a reminder time passes, plus optional browser notifications
@@ -40,6 +41,11 @@ A comprehensive task management application built with Angular 20, featuring use
 - **Task Statistics**: Overview of task counts and completion rates
 - **Progress Tracking**: Visual progress indicators and status overview
 - **Performance Metrics**: Track productivity and task completion trends
+
+### 🎨 Design
+
+Built with tasteskill's dealt system: "Soot and lime" palette, Mona Sans + Geist Mono (self-hosted),
+soft 8/12/20 radius, 44px touch targets, one filled action per view.
 
 ### 🎨 Modern UI/UX
 - **Responsive Design**: Works seamlessly on desktop, tablet, and mobile
@@ -176,9 +182,18 @@ See **[SECURITY.md](SECURITY.md)** for the full threat model. In short:
 
 ## ▲ Deploying to Vercel
 
-`vercel.json` sets the build command, the output directory (`dist/taskmanagement/browser`), a rule
-that sends deep links like `/dashboard` to the app, and the same security headers as
-`public/_headers`. Pushing to `main` triggers a deploy.
+Accounts and tasks are stored on the server, so the same login works on your phone and laptop.
+Before the first deploy of this version, in the Vercel dashboard for the project:
+
+1. **Storage → Connect Database → Upstash for Redis** (free tier) → connect it to this project.
+   This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
+2. For accurate voice input (Whisper): create a free API key at console.groq.com and add it under
+   **Settings → Environment Variables** as `GROQ_API_KEY`. Without it, voice input falls back to
+   the browser's live recognition.
+3. Redeploy (or push to `main`).
+
+`vercel.json` sets the build command, the output folder (`dist/taskmanagement/browser`), sends
+every non-`/api` path to the app, and applies the security headers.
 
 ## ☁️ Deploying to Cloudflare Pages
 

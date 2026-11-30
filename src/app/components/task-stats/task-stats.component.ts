@@ -1,11 +1,12 @@
 import { Component, Input } from '@angular/core';
 import { TaskStats } from '../../models/task.model';
 import { CountUpDirective } from '../../directives/count-up.directive';
+import { IconComponent } from '../icon/icon.component';
 
 @Component({
   selector: 'app-task-stats',
   standalone: true,
-  imports: [CountUpDirective],
+  imports: [CountUpDirective, IconComponent],
   templateUrl: './task-stats.component.html',
   styleUrl: './task-stats.component.css'
 })

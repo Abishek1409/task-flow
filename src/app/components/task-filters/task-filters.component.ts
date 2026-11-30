@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, computed, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, computed, inject, signal } from '@angular/core';
 import { TaskFilter, TaskPriority, TaskSort, TaskStatus } from '../../models/task.model';
 import { TaskService } from '../../services/task.service';
 
@@ -16,6 +16,12 @@ export class TaskFiltersComponent {
   @Output() filterChange = new EventEmitter<TaskFilter>();
 
   protected filter = this.taskService.currentFilter;
+  /** Phones: the filters fold away behind one button. */
+  protected open = signal(false);
+  protected activeCount = computed(() => {
+    const f = this.filter();
+    return [f.priority, f.status, f.category].filter(Boolean).length;
+  });
   protected hasActiveFilters = computed(() => {
     const f = this.filter();
     return !!(f.priority || f.status || f.category);

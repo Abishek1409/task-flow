@@ -8,11 +8,13 @@ import { ReminderService } from '../../services/reminder.service';
 import { TaskService } from '../../services/task.service';
 import { User, UserPreferences } from '../../models/user.model';
 import { CountUpDirective } from '../../directives/count-up.directive';
+import { IconComponent } from '../icon/icon.component';
+import { SpeechService, VOICE_LANGUAGES } from '../../services/speech.service';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [FormsModule, CountUpDirective],
+  imports: [FormsModule, CountUpDirective, IconComponent],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.css'
 })
@@ -23,6 +25,9 @@ export class ProfileComponent implements OnInit {
   private reminders = inject(ReminderService);
   private router = inject(Router);
   protected taskStats = inject(TaskService).taskStats;
+  protected speech = inject(SpeechService);
+  protected readonly voiceLanguages = VOICE_LANGUAGES;
+  protected isDemo = inject(AuthService).isDemo;
 
   protected firstName = signal('');
   protected lastName = signal('');
@@ -36,6 +41,8 @@ export class ProfileComponent implements OnInit {
   protected reminderNotifications = signal(true);
   protected defaultView = signal<'all' | 'today' | 'week' | 'overdue'>('all');
   protected defaultPriority = signal<'low' | 'medium' | 'high'>('medium');
+  protected voiceLanguage = signal('en-IN');
+  protected voiceEngine = signal<'whisper' | 'browser'>('whisper');
 
   protected isEditing = signal(false);
   protected isSaving = signal(false);
@@ -97,6 +104,9 @@ export class ProfileComponent implements OnInit {
     this.reminderNotifications.set(user.preferences.notifications.reminders);
     this.defaultView.set(user.preferences.defaultView);
     this.defaultPriority.set(user.preferences.defaultPriority);
+    this.voiceLanguage.set(user.preferences.voiceLanguage ?? 'en-IN');
+    this.voiceEngine.set(user.preferences.voiceEngine ?? 'whisper');
+    void this.speech.checkWhisper();
   }
 
   toggleEdit(): void {
@@ -135,7 +145,9 @@ export class ProfileComponent implements OnInit {
         reminders: this.reminderNotifications()
       },
       defaultView: this.defaultView(),
-      defaultPriority: this.defaultPriority()
+      defaultPriority: this.defaultPriority(),
+      voiceLanguage: this.voiceLanguage(),
+      voiceEngine: this.voiceEngine()
     };
     const success = await this.authService.updatePreferences(preferences);
     this.isSaving.set(false);
@@ -165,7 +177,7 @@ export class ProfileComponent implements OnInit {
       this.currentPassword.set('');
       this.newPassword.set('');
       this.confirmNewPassword.set('');
-      this.toast.success('Password changed. Other sessions were signed out.');
+      this.toast.success('Password changed. Your other devices were signed out.');
     } catch (e) {
       this.passwordError.set(e instanceof Error ? e.message : 'Could not change password.');
     } finally {

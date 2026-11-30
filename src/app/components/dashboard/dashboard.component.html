@@ -1,87 +1,86 @@
 @if (isLoading()) {
-  <div class="dashboard" aria-busy="true">
+  <div class="wrap dashboard" aria-busy="true">
     <div class="tf-skeleton header-skeleton"></div>
     <div class="skeleton-grid">
       @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="tf-skeleton"></div> }
     </div>
-    <span class="sr-only">Loading your dashboard…</span>
+    <span class="sr-only">Loading your tasks…</span>
   </div>
 } @else {
-<div class="dashboard">
-  <header class="dashboard-header">
-    <div class="header-content">
-      @if (currentUser(); as user) {
-        <div class="user-info">
-          @if (user.avatar) {
-            <img class="user-avatar" [src]="user.avatar" alt="">
-          } @else {
-            <div class="user-avatar">{{ user.username.slice(0, 2).toUpperCase() }}</div>
-          }
-          <div>
-            <h2 class="dashboard-title">{{ greeting() }}, {{ user.firstName || 'there' }}!</h2>
-            <p class="dashboard-subtitle">
-              @if (stats().dueToday > 0) { {{ stats().dueToday }} due today · }
-              @if (stats().overdue > 0) { {{ stats().overdue }} overdue · }
-              Press <kbd>?</kbd> for shortcuts
-            </p>
-          </div>
-        </div>
-      }
+<div class="wrap dashboard">
+  <header class="dash-head">
+    <div class="dash-title">
+      <h1>{{ greeting() }}, {{ currentUser()?.firstName || 'there' }}</h1>
+      <p class="muted">
+        @if (stats().dueToday > 0 || stats().overdue > 0) {
+          {{ stats().dueToday }} due today · {{ stats().overdue }} overdue
+        } @else if (stats().total > 0) {
+          Nothing due today. Nice.
+        } @else {
+          Add your first task, or tap the mic and say it.
+        }
+        <span class="hint">· press <kbd>?</kbd> for shortcuts</span>
+      </p>
     </div>
 
-    <div class="header-actions">
-      <button type="button" class="ghost-action" (click)="onExport()" [disabled]="stats().total === 0" title="Download all tasks as JSON">⬇ Export</button>
-      <button type="button" class="ghost-action" (click)="onImportClick()" title="Import tasks from a TaskFlow export">⬆ Import</button>
-      <input #importInput type="file" accept=".json,application/json" class="sr-only" (change)="onImportFile($event)" tabindex="-1" aria-hidden="true">
+    <div class="dash-actions">
       <div class="voice-add" title="Say something like: “call the bank tomorrow, high priority”">
         <app-voice-input label="a new task" (transcript)="onVoiceTask($event)" />
         <span class="voice-add-label">Speak a task</span>
       </div>
       <button type="button" class="add-task-btn" (click)="openCreate()">
-        <span class="btn-icon">+</span> Add Task <kbd>N</kbd>
+        <app-icon name="plus" [size]="18" /> New task <kbd class="kbd-hint">N</kbd>
       </button>
     </div>
   </header>
 
-  <section class="stats-section">
+  <section class="stats-section" aria-label="Task summary">
     <app-task-stats [stats]="stats()" />
   </section>
 
-  <section class="view-tabs" role="tablist" aria-label="Task views">
-    @for (v of views; track v.id; let i = $index) {
-      <button type="button" class="tab-btn" role="tab" [class.active]="selectedView() === v.id"
-        [attr.aria-selected]="selectedView() === v.id" (click)="onViewChange(v.id)" [title]="'Shortcut: ' + (i + 1)">
-        {{ v.label }}
-        @if (v.id === 'overdue' && stats().overdue > 0) { <span class="tab-badge">{{ stats().overdue }}</span> }
-      </button>
-    }
-  </section>
-
-  <section class="search-filters">
-    <div class="search-container">
-      <div class="search-input-wrapper">
-        <span class="search-icon">🔍</span>
-        <input #searchInput type="search" class="search-input" placeholder="Search tasks, tags, notes…  ( / )"
-          aria-label="Search tasks" maxlength="100" [value]="searchTerm()" (input)="onSearchChange($any($event.target).value)">
-      </div>
+  <section class="toolbar">
+    <div class="segmented" role="tablist" aria-label="Task views">
+      @for (v of views; track v.id; let i = $index) {
+        <button type="button" class="seg-btn" role="tab" [class.active]="selectedView() === v.id"
+          [attr.aria-selected]="selectedView() === v.id" (click)="onViewChange(v.id)" [title]="'Shortcut: ' + (i + 1)">
+          {{ v.label }}
+          @if (v.id === 'overdue' && stats().overdue > 0) { <span class="seg-badge">{{ stats().overdue }}</span> }
+        </button>
+      }
     </div>
-    <div class="filters-container">
-      <app-task-filters [categories]="categories()" (filterChange)="onFilterChange($event)" />
+
+    <div class="search-box">
+      <app-icon name="search" [size]="18" />
+      <input #searchInput type="search" class="search-input" placeholder="Search tasks, tags, notes"
+        aria-label="Search tasks" maxlength="100" [value]="searchTerm()" (input)="onSearchChange($any($event.target).value)"
+        autocapitalize="off" enterkeyhint="search">
+      <kbd class="kbd-hint">/</kbd>
     </div>
   </section>
 
-  <section class="tasks-section">
-    <div class="section-header">
-      <h3 class="section-title">
-        {{ sectionTitle() }} <span class="task-count">({{ tasks().length }})</span>
-      </h3>
+  <app-task-filters [categories]="categories()" (filterChange)="onFilterChange($event)" />
+
+  <section class="tasks-section" aria-labelledby="tasks-title">
+    <div class="section-head">
+      <h2 id="tasks-title">{{ sectionTitle() }} <span class="count mono">{{ tasks().length }}</span></h2>
       <div class="section-actions">
-        @if (stats().completed > 0) {
-          <button type="button" class="clear-filters-btn" (click)="onClearCompleted()">🧹 Clear completed</button>
-        }
         @if (hasActiveFilters()) {
-          <button type="button" class="clear-filters-btn" (click)="onClearFilters()" animate.enter="tf-enter" animate.leave="tf-leave">🗑️ Clear Filters</button>
+          <button type="button" class="clear-filters-btn" (click)="onClearFilters()" animate.enter="tf-enter" animate.leave="tf-leave">
+            <app-icon name="x" [size]="16" /> Clear filters
+          </button>
         }
+        @if (stats().completed > 0) {
+          <button type="button" class="clear-filters-btn" (click)="onClearCompleted()">
+            <app-icon name="broom" [size]="16" /> Clear completed
+          </button>
+        }
+        <button type="button" class="icon-btn" (click)="onExport()" [disabled]="stats().total === 0" title="Export tasks as JSON" aria-label="Export tasks">
+          <app-icon name="download" [size]="18" />
+        </button>
+        <button type="button" class="icon-btn" (click)="onImportClick()" title="Import tasks from a TaskFlow export" aria-label="Import tasks">
+          <app-icon name="upload" [size]="18" />
+        </button>
+        <input #importInput type="file" accept=".json,application/json" class="sr-only" (change)="onImportFile($event)" tabindex="-1" aria-hidden="true">
       </div>
     </div>
 
@@ -99,15 +98,20 @@
         }
       </div>
     } @else {
-      <div class="no-tasks" animate.enter="tf-enter">
-        <div class="no-tasks-icon">📝</div>
-        <h3 class="no-tasks-title">No tasks found</h3>
-        <p class="no-tasks-message">{{ emptyMessage() }}</p>
-        <button type="button" class="create-first-task-btn" (click)="openCreate()">+ Add a task</button>
+      <div class="empty" animate.enter="tf-enter">
+        <span class="empty-mark" aria-hidden="true"><app-icon name="check-circle" [size]="28" /></span>
+        <h3>{{ hasActiveFilters() || selectedView() !== 'all' ? 'No tasks here' : 'No tasks yet' }}</h3>
+        <p class="muted">{{ emptyMessage() }}</p>
+        <button type="button" class="btn-secondary" (click)="openCreate()"><app-icon name="plus" [size]="18" /> Add a task</button>
       </div>
     }
   </section>
 </div>
+
+<!-- Phone: the main action stays under the thumb -->
+<button type="button" class="fab" (click)="openCreate()" aria-label="New task">
+  <app-icon name="plus" [size]="24" [stroke]="2" />
+</button>
 }
 
 <!-- Create / edit dialog -->
@@ -134,14 +138,13 @@
         <h3 id="shortcuts-title">Keyboard shortcuts</h3>
         <dl class="shortcut-list">
           <dt><kbd>N</kbd></dt><dd>New task</dd>
-          <dt>🎤</dt><dd>“Speak a task”: e.g. “pay rent on friday, urgent, for finance”</dd>
           <dt><kbd>/</kbd></dt><dd>Search</dd>
           <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Switch view</dd>
           <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>Save task form</dd>
           <dt><kbd>Esc</kbd></dt><dd>Close dialog</dd>
-          <dt><kbd>?</kbd></dt><dd>Toggle this help</dd>
+          <dt><app-icon name="mic" [size]="16" /></dt><dd>“Speak a task”: e.g. “pay rent on Friday, urgent, for finance”</dd>
         </dl>
-        <div class="actions"><button type="button" (click)="showShortcuts.set(false)">Got it</button></div>
+        <div class="actions"><button type="button" class="btn-primary" (click)="showShortcuts.set(false)">Got it</button></div>
       </div>
     </div>
   </div>

@@ -1,119 +1,107 @@
 /* ==========================================================================
-   Layout fixes (index.html used to carry these inline, which the CSP now forbids)
-   ========================================================================== */
-html, body { margin: 0; overflow-x: hidden; }
-body { min-height: 100vh; min-height: 100dvh; }
-*:focus { outline: none; }
-*:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-::selection { background-color: var(--primary-color); color: #fff; }
-
-/* ==========================================================================
-   Motion system
-   Durations and easings live here; everything is switched off for people
-   who ask for reduced motion (bottom of file).
+   Motion system (tasteskill motion rules: hover lifts, press scales, one
+   entrance; nothing moves because the page scrolled). Everything rests under
+   prefers-reduced-motion (bottom of file).
    ========================================================================== */
 :root {
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --dur-fast: 150ms;
-  --dur: 280ms;
-  --dur-slow: 480ms;
+  --dur-fast: 140ms;
+  --dur: 180ms;
+  --dur-slow: 420ms;
 }
 
-@keyframes tf-fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@keyframes tf-fade-out { to { opacity: 0; transform: scale(0.96); } }
-@keyframes tf-card-leave { to { opacity: 0; transform: translateX(24px) scale(0.95); } }
-@keyframes tf-pop { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes tf-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes tf-fade-out { to { opacity: 0; transform: scale(0.97); } }
+@keyframes tf-card-leave { to { opacity: 0; transform: translateX(24px) scale(0.96); } }
+@keyframes tf-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
 @keyframes tf-shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(3px); } 30%, 50%, 70% { transform: translateX(-6px); } 40%, 60% { transform: translateX(6px); } }
 @keyframes tf-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes tf-modal-in { from { opacity: 0; transform: translateY(24px) scale(0.96); } to { opacity: 1; transform: none; } }
-@keyframes tf-toast-in { from { opacity: 0; transform: translateX(110%); } to { opacity: 1; transform: none; } }
-@keyframes tf-toast-out { to { opacity: 0; transform: translateX(110%); } }
+@keyframes tf-modal-in { from { opacity: 0; transform: translateY(20px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes tf-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes tf-toast-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes tf-toast-out { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
 @keyframes tf-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes tf-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
-@keyframes tf-pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.55); } 100% { box-shadow: 0 0 0 10px rgba(255, 82, 82, 0); } }
+@keyframes tf-pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
 @keyframes tf-burst { 0% { transform: scale(0.2); opacity: 0.9; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes tf-spin { to { transform: rotate(360deg); } }
-@keyframes tf-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-/* Classes used with Angular's `animate.enter` / `animate.leave` */
-.tf-enter { animation: tf-fade-up var(--dur) var(--ease-out) both; }
+.tf-enter { animation: tf-fade-up var(--dur-slow) var(--ease-out) both; }
 .tf-leave { animation: tf-fade-out var(--dur-fast) ease-in both; }
-.tf-card-leave { animation: tf-card-leave var(--dur) ease-in both; }
+.tf-card-leave { animation: tf-card-leave 240ms ease-in both; }
 .tf-shake { animation: tf-shake 0.45s both; }
 .tf-pop { animation: tf-pop 0.35s var(--ease-spring); }
-.btn-spinner { display: inline-block; animation: tf-spin 0.9s linear infinite; }
 
-/* Route changes cross-fade with the View Transitions API where supported. */
-::view-transition-old(root) { animation: 160ms ease-in both tf-fade-out; }
-::view-transition-new(root) { animation: 320ms var(--ease-out) both tf-fade-up; }
+::view-transition-old(root) { animation: 140ms ease-in both tf-fade-out; }
+::view-transition-new(root) { animation: 260ms var(--ease-out) both tf-fade-up; }
 
-/* ==========================================================================
-   Modal
-   ========================================================================== */
+/* ---------- Dialogs (bottom sheet on phones) ---------- */
 .tf-modal-backdrop {
   position: fixed; inset: 0; z-index: 1000;
   display: flex; align-items: flex-start; justify-content: center;
-  padding: 5vh 1rem; overflow-y: auto;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(6px);
+  padding: 6vh var(--s-4); overflow-y: auto; overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.72);
   animation: tf-backdrop-in var(--dur) ease-out both;
 }
 .tf-modal-backdrop.tf-leave { animation: tf-fade-out var(--dur-fast) ease-in both; }
-.tf-modal { width: min(720px, 100%); animation: tf-modal-in var(--dur-slow) var(--ease-spring) both; }
+.tf-modal { width: min(760px, 100%); animation: tf-modal-in var(--dur-slow) var(--ease-out) both; }
 .tf-modal.small { width: min(440px, 100%); }
-.tf-dialog {
-  background: var(--surface); color: var(--text-primary);
-  border: 1px solid var(--border-color); border-radius: 16px; padding: 24px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+.tf-dialog { padding: var(--s-5); box-shadow: var(--shadow-lg); }
+.tf-dialog h3 { margin-bottom: var(--s-2); }
+.tf-dialog p { color: var(--ink-2); margin-bottom: var(--s-4); }
+.tf-dialog .actions { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-5); flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .tf-modal-backdrop { align-items: flex-end; padding: var(--s-6) 0 0; }
+  .tf-modal, .tf-modal.small { width: 100%; animation: tf-sheet-in var(--dur-slow) var(--ease-out) both; }
+  .tf-modal > * { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; padding-bottom: calc(var(--s-5) + env(safe-area-inset-bottom)) !important; }
+  .tf-dialog .actions > * { flex: 1; }
 }
-.tf-dialog h3 { margin-bottom: 8px; }
-.tf-dialog p { color: var(--text-secondary); margin-bottom: 16px; }
-.tf-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-.tf-dialog input { width: 100%; }
-.tf-dialog .error-text { color: var(--error); font-size: 0.9rem; margin-top: 8px; }
-.btn-ghost { background: transparent; border: 1px solid var(--border-color); color: var(--text-primary); }
-.btn-ghost:hover { background: var(--card-hover); }
-.btn-danger { background: var(--error); }
-.btn-danger:hover { background: #ff7b7b; }
 
-/* ==========================================================================
-   Toasts
-   ========================================================================== */
+/* ---------- Toasts ---------- */
 .tf-toasts {
-  position: fixed; right: 16px; bottom: 16px; z-index: 2000;
-  display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100vw - 32px));
+  position: fixed; right: var(--s-4); bottom: calc(var(--s-4) + env(safe-area-inset-bottom)); z-index: 2000;
+  display: flex; flex-direction: column; gap: var(--s-2); width: min(400px, calc(100vw - 2 * var(--s-4)));
   pointer-events: none;
 }
 .tf-toasts .tf-toast {
   pointer-events: auto; position: relative; overflow: hidden;
-  display: flex; align-items: center; gap: 12px;
-  padding: 12px 14px; border-radius: 12px;
-  background: #1f1f1f; color: #fff; border: 1px solid var(--border-color);
-  border-left: 4px solid var(--primary-color);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-  animation: tf-toast-in var(--dur-slow) var(--ease-spring) both;
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); border-radius: var(--r-md);
+  background: var(--surface-3); color: var(--ink); border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-lg);
+  animation: tf-toast-in var(--dur-slow) var(--ease-out) both;
 }
 .tf-toast.tf-leave { animation: tf-toast-out var(--dur) ease-in both; }
-.tf-toast.success { border-left-color: var(--success); }
-.tf-toast.error { border-left-color: var(--error); }
-.tf-toast.warning { border-left-color: var(--warning); }
-.tf-toast .msg { flex: 1; font-size: 0.92rem; line-height: 1.35; }
-.tf-toast .act { background: transparent; color: var(--primary-light); font-weight: 600; padding: 4px 8px; }
-.tf-toast .act:hover { background: rgba(255, 107, 0, 0.15); }
-.tf-toast .close { background: transparent; color: var(--text-secondary); padding: 2px 6px; }
+.tf-toast::before { content: ''; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+.tf-toast.success::before { background: var(--accent); }
+.tf-toast.error::before { background: var(--danger); }
+.tf-toast.warning::before { background: var(--warning); }
+.tf-toast .msg { flex: 1; font-size: 15px; line-height: 1.4; }
+.tf-toast .act {
+  background: none; border: 0; color: var(--accent); font-weight: 500; font-size: 15px;
+  min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-sm); cursor: pointer;
+}
+.tf-toast .act:hover { background: var(--accent-soft); }
+.tf-toast .close {
+  background: none; border: 0; color: var(--muted); cursor: pointer;
+  width: 36px; height: 36px; border-radius: var(--r-sm); display: inline-grid; place-items: center;
+}
+.tf-toast .close:hover { color: var(--ink); background: var(--surface-2); }
 .tf-toast .bar {
-  position: absolute; left: 0; bottom: 0; height: 3px; width: 100%;
-  background: var(--primary-color); opacity: 0.6; transform-origin: left;
+  position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
+  background: var(--accent); opacity: 0.6; transform-origin: left;
   animation-name: tf-progress; animation-timing-function: linear; animation-fill-mode: forwards;
 }
 
-/* ==========================================================================
-   Misc
-   ========================================================================== */
+@media (max-width: 640px) {
+  .tf-toasts { right: var(--s-3); left: var(--s-3); width: auto; bottom: calc(88px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- Misc ---------- */
 .tf-skeleton {
-  border-radius: 12px; min-height: 140px;
-  background: linear-gradient(90deg, #1e1e1e 25%, #2a2a2a 50%, #1e1e1e 75%);
+  border-radius: var(--r-lg); min-height: 140px;
+  background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%);
   background-size: 200% 100%;
   animation: tf-shimmer 1.4s infinite linear;
 }
@@ -122,22 +110,21 @@ body { min-height: 100vh; min-height: 100dvh; }
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 kbd {
-  font-family: ui-monospace, Consolas, monospace; font-size: 0.75rem;
-  padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color);
-  background: #2a2a2a; color: var(--text-secondary);
+  font-family: var(--font-mono); font-size: 12px; line-height: 1;
+  padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line-strong);
+  background: var(--surface-2); color: var(--ink-2);
 }
 
-/* Password strength meter (register + profile) */
-.strength { margin-top: 8px; }
-.strength-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.strength-seg { height: 6px; border-radius: 3px; background: #3a3a3a; transition: background-color var(--dur) ease, transform var(--dur) var(--ease-spring); }
-.strength-seg.on { transform: scaleY(1.3); }
-.strength[data-score="0"] .strength-seg.on, .strength[data-score="1"] .strength-seg.on { background: var(--error); }
+/* Password strength meter */
+.strength { margin-top: var(--s-1); }
+.strength-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-1); }
+.strength-seg { height: 4px; border-radius: 2px; background: var(--surface-3); transition: background-color var(--dur) ease, transform var(--dur) var(--ease-spring); }
+.strength-seg.on { transform: scaleY(1.4); }
+.strength[data-score="0"] .strength-seg.on, .strength[data-score="1"] .strength-seg.on { background: var(--danger); }
 .strength[data-score="2"] .strength-seg.on { background: var(--warning); }
-.strength[data-score="3"] .strength-seg.on { background: #8bc34a; }
-.strength[data-score="4"] .strength-seg.on { background: var(--success); }
-.strength-label { font-size: 0.8rem; margin-top: 4px; color: var(--text-secondary); }
-.strength-issues { font-size: 0.78rem; color: var(--text-secondary); margin: 4px 0 0 1rem; }
+.strength[data-score="3"] .strength-seg.on, .strength[data-score="4"] .strength-seg.on { background: var(--accent); }
+.strength-label { font-size: var(--t-label); margin-top: var(--s-1); color: var(--ink-2); }
+.strength-issues { font-size: var(--t-label); color: var(--muted); margin: var(--s-1) 0 0 18px; padding: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -3,10 +3,12 @@ import { Task } from '../../models/task.model';
 import { TaskService } from '../../services/task.service';
 import { ToastService } from '../../services/toast.service';
 import { UtilsService } from '../../services/utils.service';
+import { IconComponent } from '../icon/icon.component';
 
 @Component({
   selector: 'app-task-card',
   standalone: true,
+  imports: [IconComponent],
   templateUrl: './task-card.component.html',
   styleUrl: './task-card.component.css'
 })
@@ -110,11 +112,11 @@ export class TaskCardComponent {
   }
 
   protected getPriorityLabel(priority: string): string {
-    return priority.charAt(0).toUpperCase() + priority.slice(1);
+    return `${priority.charAt(0).toUpperCase()}${priority.slice(1)} priority`;
   }
 
   protected getStatusLabel(status: string): string {
-    return status === 'in-progress' ? 'In Progress' : status.charAt(0).toUpperCase() + status.slice(1);
+    return status === 'in-progress' ? 'In progress' : status.charAt(0).toUpperCase() + status.slice(1);
   }
 
   protected formatTime(minutes: number | undefined): string {

@@ -1,63 +1,31 @@
 <div class="stats-grid">
-  <div class="stat-card total-tasks" style="--i: 0">
-    <div class="stat-icon">📊</div>
-    <div class="stat-content">
-      <div class="stat-value" [appCountUp]="stats.total"></div>
-      <div class="stat-label">Total Tasks</div>
-    </div>
+  <div class="stat" style="--i: 0">
+    <span class="stat-label"><app-icon name="list" [size]="16" /> Total</span>
+    <span class="stat-value mono" [appCountUp]="stats.total"></span>
   </div>
-
-  <div class="stat-card pending-tasks" style="--i: 1">
-    <div class="stat-icon">⏳</div>
-    <div class="stat-content">
-      <div class="stat-value" [appCountUp]="stats.pending"></div>
-      <div class="stat-label">Pending</div>
-    </div>
+  <div class="stat" style="--i: 1">
+    <span class="stat-label"><app-icon name="circle" [size]="16" /> Pending</span>
+    <span class="stat-value mono" [appCountUp]="stats.pending"></span>
   </div>
-
-  <div class="stat-card in-progress-tasks" style="--i: 2">
-    <div class="stat-icon">🔄</div>
-    <div class="stat-content">
-      <div class="stat-value" [appCountUp]="stats.inProgress"></div>
-      <div class="stat-label">In Progress</div>
-    </div>
+  <div class="stat" style="--i: 2">
+    <span class="stat-label"><app-icon name="progress" [size]="16" /> In progress</span>
+    <span class="stat-value mono" [appCountUp]="stats.inProgress"></span>
   </div>
-
-  <div class="stat-card completed-tasks" style="--i: 3">
-    <div class="stat-icon">✅</div>
-    <div class="stat-content">
-      <div class="stat-value" [appCountUp]="stats.completed"></div>
-      <div class="stat-label">Completed</div>
-    </div>
+  <div class="stat" style="--i: 3">
+    <span class="stat-label"><app-icon name="calendar" [size]="16" /> Due today</span>
+    <span class="stat-value mono" [appCountUp]="stats.dueToday"></span>
   </div>
-
-  <div class="stat-card due-today-tasks" style="--i: 4">
-    <div class="stat-icon">📅</div>
-    <div class="stat-content">
-      <div class="stat-value" [appCountUp]="stats.dueToday"></div>
-      <div class="stat-label">Due Today</div>
-    </div>
+  <div class="stat" style="--i: 4" [class.alert]="stats.overdue > 0">
+    <span class="stat-label"><app-icon name="alert" [size]="16" /> Overdue</span>
+    <span class="stat-value mono" [appCountUp]="stats.overdue"></span>
   </div>
-
-  <div class="stat-card overdue-tasks" style="--i: 5" [class.has-overdue]="stats.overdue > 0">
-    <div class="stat-icon">⚠️</div>
-    <div class="stat-content">
-      <div class="stat-value" [appCountUp]="stats.overdue"></div>
-      <div class="stat-label">Overdue</div>
+  <div class="stat progress-tile" style="--i: 5">
+    <span class="stat-label"><app-icon name="check-circle" [size]="16" /> Done</span>
+    <span class="stat-value mono"><span [appCountUp]="stats.completionRate" countUpSuffix="%"></span></span>
+    <div class="progress-bar" role="progressbar" aria-label="Completion rate"
+      [attr.aria-valuenow]="stats.completionRate" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-fill" [style.width]="getProgressWidth(stats.completionRate)"></div>
     </div>
-  </div>
-
-  <div class="stat-card completion-rate" style="--i: 6">
-    <div class="stat-icon">📈</div>
-    <div class="stat-content">
-      <div class="stat-value" [appCountUp]="stats.completionRate" countUpSuffix="%"></div>
-      <div class="stat-label">Completion Rate</div>
-      <div class="progress-bar" role="progressbar" aria-label="Completion rate"
-        [attr.aria-valuenow]="stats.completionRate" aria-valuemin="0" aria-valuemax="100">
-        <div class="progress-fill"
-          [style.width]="getProgressWidth(stats.completionRate)"
-          [style.background-color]="getCompletionColor(stats.completionRate)"></div>
-      </div>
-    </div>
+    <span class="stat-meta mono">{{ stats.completed }} of {{ stats.total }}</span>
   </div>
 </div>

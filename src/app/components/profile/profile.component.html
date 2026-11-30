@@ -1,267 +1,161 @@
-<div class="profile-container">
-  <div class="profile-header">
-    <button class="back-btn" (click)="onBackToDashboard()">
-      <span class="btn-icon">←</span>
-      Back to Dashboard
-    </button>
-    <h1 class="profile-title">User Profile</h1>
-    <button class="logout-btn" (click)="onLogout()">
-      <span class="btn-icon">🚪</span>
-      Logout
-    </button>
-  </div>
+<div class="wrap profile">
+  <header class="profile-head">
+    <button type="button" class="back-btn" (click)="onBackToDashboard()"><app-icon name="arrow-left" [size]="18" /> Tasks</button>
+    <h1>Profile</h1>
+  </header>
 
-  <!-- Success Message -->
   @if (showSuccessMessage()) {
     <div class="success-message" role="status" animate.enter="tf-enter" animate.leave="tf-leave">
-      <div class="success-icon">✅</div>
-      <div class="success-text">Saved successfully!</div>
+      <app-icon name="check-circle" [size]="18" /> Saved.
     </div>
   }
 
-  <div class="profile-content">
-    <!-- Profile Information Section -->
-    <section class="profile-section">
-      <div class="section-header">
-        <h2 class="section-title">Profile Information</h2>
-        <button 
-          class="edit-btn"
-          (click)="toggleEdit()"
-          [class.editing]="isEditing()">
-          <span class="btn-icon">{{ isEditing() ? '✕' : '✏️' }}</span>
-          {{ isEditing() ? 'Cancel' : 'Edit' }}
-        </button>
+  <!-- Account -->
+  <section class="profile-section" aria-labelledby="account-title">
+    <div class="section-header">
+      <h2 id="account-title">Account</h2>
+      <button type="button" class="edit-btn" (click)="toggleEdit()" [disabled]="isDemo()">
+        <app-icon [name]="isEditing() ? 'x' : 'edit'" [size]="16" /> {{ isEditing() ? 'Cancel' : 'Edit' }}
+      </button>
+    </div>
+
+    <div class="account">
+      <div class="avatar-col">
+        @if (avatar() || currentUser?.avatar) {
+          <img [src]="avatar() || currentUser?.avatar" [alt]="fullName" class="avatar">
+        }
+        @if (isEditing()) {
+          <button type="button" class="link" (click)="generateNewAvatar()" animate.enter="tf-enter">New colour</button>
+        }
       </div>
 
-      <div class="profile-info">
-        <!-- Avatar Section -->
-        <div class="avatar-section">
-          <div class="avatar-wrapper">
-            @if (avatar() || currentUser?.avatar) {
-              <img [src]="avatar() || currentUser?.avatar" [alt]="fullName" class="user-avatar">
-            } @else {
-              <div class="avatar-placeholder">{{ fullName.charAt(0) }}{{ fullName.charAt(fullName.length - 1) }}</div>
-            }
+      <div class="account-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="firstName" class="form-label">First name</label>
+            <input type="text" id="firstName" class="form-input" [(ngModel)]="firstName" name="firstName" [readonly]="!isEditing()" autocomplete="given-name" maxlength="50">
           </div>
-          @if (isEditing()) {
-            <button class="generate-avatar-btn" (click)="generateNewAvatar()" animate.enter="tf-enter">
-              <span class="btn-icon">🎨</span>
-              Generate New Avatar
+          <div class="form-group">
+            <label for="lastName" class="form-label">Last name</label>
+            <input type="text" id="lastName" class="form-input" [(ngModel)]="lastName" name="lastName" [readonly]="!isEditing()" autocomplete="family-name" maxlength="50">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="username" class="form-label">Username</label>
+            <input type="text" id="username" class="form-input" [(ngModel)]="username" name="username" [readonly]="!isEditing()" autocapitalize="off" maxlength="30">
+          </div>
+          <div class="form-group">
+            <label for="email" class="form-label">Email</label>
+            <input type="email" id="email" class="form-input" [(ngModel)]="email" name="email" [readonly]="!isEditing()" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254">
+          </div>
+        </div>
+        @if (profileError()) { <p class="inline-error" role="alert" animate.enter="tf-enter">{{ profileError() }}</p> }
+        @if (isEditing()) {
+          <div class="row-actions" animate.enter="tf-enter" animate.leave="tf-leave">
+            <button type="button" class="save-btn" (click)="saveProfile()" [disabled]="!isValid || isSaving()">
+              {{ isSaving() ? 'Saving…' : 'Save profile' }}
             </button>
-          }
-        </div>
-
-        <!-- Profile Form -->
-        <div class="profile-form">
-          <div class="form-row">
-            <div class="form-group">
-              <label for="firstName" class="form-label">First Name</label>
-              <input 
-                type="text" 
-                id="firstName"
-                class="form-input"
-                [(ngModel)]="firstName"
-                name="firstName"
-                [readonly]="!isEditing()"
-                [class.readonly]="!isEditing()"
-                placeholder="Enter first name">
-            </div>
-
-            <div class="form-group">
-              <label for="lastName" class="form-label">Last Name</label>
-              <input 
-                type="text" 
-                id="lastName"
-                class="form-input"
-                [(ngModel)]="lastName"
-                name="lastName"
-                [readonly]="!isEditing()"
-                [class.readonly]="!isEditing()"
-                placeholder="Enter last name">
-            </div>
           </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="username" class="form-label">Username</label>
-              <input 
-                type="text" 
-                id="username"
-                class="form-input"
-                [(ngModel)]="username"
-                name="username"
-                [readonly]="!isEditing()"
-                [class.readonly]="!isEditing()"
-                placeholder="Enter username">
-            </div>
-
-            <div class="form-group">
-              <label for="email" class="form-label">Email Address</label>
-              <input 
-                type="email" 
-                id="email"
-                class="form-input"
-                [(ngModel)]="email"
-                name="email"
-                [readonly]="!isEditing()"
-                [class.readonly]="!isEditing()"
-                placeholder="Enter email address">
-            </div>
-          </div>
-
-          @if (profileError()) {
-            <p class="inline-error" role="alert" animate.enter="tf-enter">{{ profileError() }}</p>
-          }
-          @if (isEditing()) {
-            <div class="form-actions" animate.enter="tf-enter" animate.leave="tf-leave">
-              <button type="button" class="save-btn" (click)="saveProfile()" [disabled]="!isValid || isSaving()">
-                @if (!isSaving()) {
-                  <span class="btn-content"><span class="btn-icon">💾</span>Save Profile</span>
-                } @else {
-                  <span class="btn-content"><span class="btn-spinner">⟳</span>Saving...</span>
-                }
-              </button>
-            </div>
-          }
-        </div>
+        }
+        <dl class="facts">
+          <div><dt>Member since</dt><dd>{{ memberSince }}</dd></div>
+          <div><dt>Last sign-in</dt><dd>{{ lastLogin }}</dd></div>
+          <div><dt>Tasks done</dt><dd class="mono"><span [appCountUp]="taskStats().completed"></span> of {{ taskStats().total }}</dd></div>
+        </dl>
+        @if (isDemo()) { <p class="muted small">This is a demo account. It deletes itself 24 hours after it was created.</p> }
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- User Statistics Section -->
-    <section class="profile-section">
-      <h2 class="section-title">Account Information</h2>
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-icon">📅</div>
-          <div class="stat-content">
-            <div class="stat-label">Member Since</div>
-            <div class="stat-value">{{ memberSince }}</div>
-          </div>
-        </div>
+  <!-- Preferences -->
+  <section class="profile-section" aria-labelledby="prefs-title">
+    <div class="section-header">
+      <h2 id="prefs-title">Preferences</h2>
+    </div>
 
-        <div class="stat-card">
-          <div class="stat-icon">🏁</div>
-          <div class="stat-content">
-            <div class="stat-label">Tasks Completed</div>
-            <div class="stat-value"><span [appCountUp]="taskStats().completed"></span> / {{ taskStats().total }}</div>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon">🕒</div>
-          <div class="stat-content">
-            <div class="stat-label">Last Login</div>
-            <div class="stat-value">{{ lastLogin }}</div>
-          </div>
-        </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="defaultView">Open the dashboard on</label>
+        <select id="defaultView" class="form-select" [(ngModel)]="defaultView" name="defaultView">
+          <option value="all">All tasks</option>
+          <option value="today">Today</option>
+          <option value="week">This week</option>
+          <option value="overdue">Overdue</option>
+        </select>
       </div>
-    </section>
-
-    <!-- Preferences Section -->
-    <section class="profile-section">
-      <div class="section-header">
-        <h2 class="section-title">Preferences</h2>
-        <button class="save-preferences-btn" (click)="savePreferences()" [disabled]="isSaving()">
-          @if (!isSaving()) {
-            <span class="btn-content"><span class="btn-icon">💾</span>Save Preferences</span>
-          } @else {
-            <span class="btn-content"><span class="btn-spinner">⟳</span>Saving...</span>
-          }
-        </button>
+      <div class="form-group">
+        <label class="form-label" for="defaultPriority">Default priority for new tasks</label>
+        <select id="defaultPriority" class="form-select" [(ngModel)]="defaultPriority" name="defaultPriority">
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
       </div>
+    </div>
 
-      <div class="preferences-grid">
-        <!-- Theme Preference -->
-        <div class="preference-group">
-          <label class="preference-label">Theme</label>
-          <select 
-            class="preference-select"
-            [(ngModel)]="theme"
-            name="theme">
-            <option value="dark">Dark</option>
-            <option value="auto">Auto (System)</option>
-          </select>
-        </div>
-
-        <!-- Default View -->
-        <div class="preference-group">
-          <label class="preference-label">Default View</label>
-          <select 
-            class="preference-select"
-            [(ngModel)]="defaultView"
-            name="defaultView">
-            <option value="all">All Tasks</option>
-            <option value="today">Today</option>
-            <option value="week">This Week</option>
-            <option value="overdue">Overdue</option>
-          </select>
-        </div>
-
-        <!-- Default Priority -->
-        <div class="preference-group">
-          <label class="preference-label">Default Priority</label>
-          <select 
-            class="preference-select"
-            [(ngModel)]="defaultPriority"
-            name="defaultPriority">
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-          </select>
-        </div>
+    <h3 class="subhead">Voice input</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="voiceLanguage">Language you speak</label>
+        <select id="voiceLanguage" class="form-select" [(ngModel)]="voiceLanguage" name="voiceLanguage">
+          @for (l of voiceLanguages; track l.code) { <option [value]="l.code">{{ l.label }}</option> }
+        </select>
       </div>
-
-      <!-- Notification Preferences -->
-      <div class="notification-preferences">
-        <h3 class="subsection-title">Notifications</h3>
-        <div class="notification-options">
-          <label class="checkbox-wrapper">
-            <input 
-              type="checkbox" 
-              [(ngModel)]="emailNotifications"
-              name="emailNotifications"
-              class="checkbox-input">
-            <span class="checkbox-custom"></span>
-            <span class="checkbox-label">Email Notifications</span>
-          </label>
-
-          <label class="checkbox-wrapper">
-            <input 
-              type="checkbox" 
-              [ngModel]="pushNotifications()"
-              (ngModelChange)="onPushToggle($event)"
-              name="pushNotifications"
-              class="checkbox-input">
-            <span class="checkbox-custom"></span>
-            <span class="checkbox-label">Browser Notifications</span>
-          </label>
-
-          <label class="checkbox-wrapper">
-            <input 
-              type="checkbox" 
-              [(ngModel)]="reminderNotifications"
-              name="reminderNotifications"
-              class="checkbox-input">
-            <span class="checkbox-custom"></span>
-            <span class="checkbox-label">Task Reminders</span>
-          </label>
-        </div>
+      <div class="form-group">
+        <label class="form-label" for="voiceEngine">Recognition</label>
+        <select id="voiceEngine" class="form-select" [(ngModel)]="voiceEngine" name="voiceEngine">
+          <option value="whisper">Accurate: record, then transcribe (Whisper)</option>
+          <option value="browser">Live: words appear as you speak</option>
+        </select>
       </div>
-    </section>
-      <!-- Security Section -->
-    <section class="profile-section">
-      <h2 class="section-title">Security</h2>
+    </div>
+    <p class="form-help">
+      @if (voiceEngine() === 'whisper') {
+        @if (speech.whisperAvailable() === false) {
+          Accurate mode isn't set up on the server yet, so live mode is used for now.
+        } @else {
+          Best for Indian English and Tamil. Your clip is sent once to the speech service and not stored.
+        }
+      } @else {
+        Uses your browser's built-in recognition (Google in Chrome). Faster, but less accurate.
+      }
+    </p>
+
+    <h3 class="subhead">Notifications</h3>
+    <div class="checks">
+      <label class="checkbox-wrapper">
+        <input type="checkbox" [(ngModel)]="reminderNotifications" name="reminderNotifications" class="checkbox-input">
+        <span class="checkbox-custom"></span><span class="checkbox-label">Remind me when a task's reminder time arrives</span>
+      </label>
+      <label class="checkbox-wrapper">
+        <input type="checkbox" [ngModel]="pushNotifications()" (ngModelChange)="onPushToggle($event)" name="pushNotifications" class="checkbox-input">
+        <span class="checkbox-custom"></span><span class="checkbox-label">Also show browser notifications</span>
+      </label>
+    </div>
+
+    <div class="row-actions">
+      <button type="button" class="save-preferences-btn" (click)="savePreferences()" [disabled]="isSaving()">
+        {{ isSaving() ? 'Saving…' : 'Save preferences' }}
+      </button>
+    </div>
+  </section>
+
+  <!-- Security -->
+  @if (!isDemo()) {
+    <section class="profile-section" aria-labelledby="security-title">
+      <div class="section-header"><h2 id="security-title">Password</h2></div>
       <form class="password-form" (ngSubmit)="changePassword()" novalidate>
         <input type="text" name="username" autocomplete="username" [value]="email()" class="sr-only" tabindex="-1" aria-hidden="true">
         <div class="form-row">
           <div class="form-group">
-            <label for="currentPassword" class="form-label">Current Password</label>
+            <label for="currentPassword" class="form-label">Current password</label>
             <input type="password" id="currentPassword" class="form-input" [(ngModel)]="currentPassword" name="currentPassword" autocomplete="current-password" maxlength="128">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="newPassword" class="form-label">New Password</label>
+            <label for="newPassword" class="form-label">New password</label>
             <input type="password" id="newPassword" class="form-input" [(ngModel)]="newPassword" name="newPassword" autocomplete="new-password" maxlength="128" aria-describedby="new-pw-strength">
             <div class="strength" id="new-pw-strength" [attr.data-score]="passwordStrength().score" aria-live="polite">
               <div class="strength-track">
@@ -271,39 +165,45 @@
             </div>
           </div>
           <div class="form-group">
-            <label for="confirmNewPassword" class="form-label">Confirm New Password</label>
+            <label for="confirmNewPassword" class="form-label">Confirm new password</label>
             <input type="password" id="confirmNewPassword" class="form-input" [(ngModel)]="confirmNewPassword" name="confirmNewPassword" autocomplete="new-password" maxlength="128">
           </div>
         </div>
         @if (passwordError()) { <p class="inline-error" role="alert" animate.enter="tf-enter">{{ passwordError() }}</p> }
-        <div class="form-actions">
-          <button type="submit" class="save-btn" [disabled]="isSaving() || !currentPassword() || !newPassword()">🔑 Change Password</button>
+        <div class="row-actions">
+          <button type="submit" class="btn-secondary" [disabled]="isSaving() || !currentPassword() || !newPassword()">
+            <app-icon name="key" [size]="16" /> Change password
+          </button>
         </div>
       </form>
     </section>
+  }
 
-    <!-- Danger Zone -->
-    <section class="profile-section danger-zone">
-      <h2 class="section-title">Danger Zone</h2>
-      <p class="danger-text">Permanently delete your account and every task in it from this browser. This cannot be undone. Export your tasks from the dashboard first if you want a copy.</p>
-      <button type="button" class="danger-btn" (click)="openDeleteDialog()">🗑️ Delete Account</button>
-    </section>
-  </div>
+  <section class="profile-section danger-zone" aria-labelledby="danger-title">
+    <div class="section-header"><h2 id="danger-title">Delete account</h2></div>
+    <p class="danger-text">Deletes your account and every task in it, on all devices. This can't be undone. Export your tasks from the dashboard first if you want a copy.</p>
+    <div class="row-actions start">
+      <button type="button" class="danger-btn" (click)="openDeleteDialog()" [disabled]="isDemo()"><app-icon name="trash" [size]="16" /> Delete account</button>
+      <button type="button" class="btn-secondary" (click)="onLogout()"><app-icon name="logout" [size]="16" /> Sign out</button>
+    </div>
+  </section>
 </div>
 
 @if (showDeleteDialog()) {
   <div class="tf-modal-backdrop" animate.leave="tf-leave" (click)="showDeleteDialog.set(false)">
     <div class="tf-modal small" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" (click)="$event.stopPropagation()">
       <form class="tf-dialog" (ngSubmit)="confirmDelete()" novalidate>
-        <h3 id="delete-title">Delete account?</h3>
-        <p>All of your tasks will be removed. Enter your password and type <strong>DELETE</strong> to confirm.</p>
-        <label class="sr-only" for="deletePassword">Password</label>
-        <input type="password" id="deletePassword" name="deletePassword" placeholder="Password" autocomplete="current-password" [(ngModel)]="deletePassword" maxlength="128">
-        <label class="sr-only" for="deleteConfirm">Type DELETE</label>
-        <input type="text" id="deleteConfirm" name="deleteConfirm" placeholder="Type DELETE" [(ngModel)]="deleteConfirmText" class="mt-2" autocomplete="off">
+        <h3 id="delete-title">Delete your account?</h3>
+        <p>All of your tasks will be removed from every device. Enter your password and type <strong>DELETE</strong> to confirm.</p>
+        <div class="dialog-fields">
+          <label class="sr-only" for="deletePassword">Password</label>
+          <input type="password" id="deletePassword" name="deletePassword" placeholder="Password" autocomplete="current-password" [(ngModel)]="deletePassword" maxlength="128">
+          <label class="sr-only" for="deleteConfirm">Type DELETE</label>
+          <input type="text" id="deleteConfirm" name="deleteConfirm" placeholder="Type DELETE" [(ngModel)]="deleteConfirmText" autocomplete="off" autocapitalize="characters">
+        </div>
         @if (deleteError()) { <p class="error-text" role="alert">{{ deleteError() }}</p> }
         <div class="actions">
-          <button type="button" class="btn-ghost" (click)="showDeleteDialog.set(false)">Cancel</button>
+          <button type="button" class="btn-secondary" (click)="showDeleteDialog.set(false)">Cancel</button>
           <button type="submit" class="btn-danger" [disabled]="isSaving() || deleteConfirmText() !== 'DELETE' || !deletePassword()">Delete forever</button>
         </div>
       </form>

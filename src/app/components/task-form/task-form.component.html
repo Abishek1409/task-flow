@@ -1,17 +1,16 @@
 <div class="task-form-container" [class.tf-shake]="shake()">
   <div class="form-header">
-    <h3 class="form-title" id="task-form-title">{{ isEdit ? 'Edit Task' : 'Add New Task' }}</h3>
+    <h3 class="form-title" id="task-form-title">{{ isEdit ? 'Edit task' : 'New task' }}</h3>
     <p class="form-subtitle">
-      {{ isEdit ? 'Update the details below' : 'Create a new task to organize your work' }}
-      · 🎤 tap the mic to speak · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to save, <kbd>Esc</kbd> to close
+      Tap the mic next to a field to speak it. <span class="kbd-hints"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves, <kbd>Esc</kbd> closes.</span>
     </p>
   </div>
 
   @if (showValidationErrors() && validationErrors.length > 0) {
     <div class="validation-errors" role="alert" animate.enter="tf-enter" animate.leave="tf-leave">
-      <div class="error-icon">⚠️</div>
+      
       <div class="error-content">
-        <h4 class="error-title">Please fix the following errors:</h4>
+        <h4 class="error-title">Please fix these:</h4>
         <ul class="error-list">
           @for (error of validationErrors; track error) {
             <li>{{ error }}</li>
@@ -24,7 +23,7 @@
   <form (ngSubmit)="onSubmit()" (keydown.control.enter)="onSubmit()" (keydown.meta.enter)="onSubmit()" class="task-form" novalidate>
     <div class="form-row">
       <div class="form-group title-group">
-        <label for="title" class="form-label required">Task Title</label>
+        <label for="title" class="form-label required">Title</label>
         <div class="voice-field">
         <input #titleInput type="text" id="title" class="form-input"
           [class.error]="showValidationErrors() && !title().trim()"
@@ -38,9 +37,9 @@
       <div class="form-group priority-group">
         <label for="priority" class="form-label">Priority</label>
         <select id="priority" class="form-select" [(ngModel)]="priority" name="priority">
-          <option value="low">🟢 Low</option>
-          <option value="medium">🟡 Medium</option>
-          <option value="high">🔴 High</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
         </select>
       </div>
 
@@ -48,7 +47,7 @@
         <label for="status" class="form-label">Status</label>
         <select id="status" class="form-select" [(ngModel)]="status" name="status">
           <option value="pending">Pending</option>
-          <option value="in-progress">In Progress</option>
+          <option value="in-progress">In progress</option>
           <option value="completed">Completed</option>
         </select>
       </div>
@@ -77,7 +76,7 @@
       </div>
 
       <div class="form-group">
-        <label for="dueDate" class="form-label">Due Date</label>
+        <label for="dueDate" class="form-label">Due date</label>
         <input type="date" id="dueDate" class="form-input" [ngModel]="dueDate()" (ngModelChange)="onDueDateChange($event)"
           name="dueDate" [min]="getTodayDate()">
       </div>
@@ -85,7 +84,7 @@
 
     <div class="form-row">
       <div class="form-group">
-        <label for="reminderTime" class="form-label">Reminder Time</label>
+        <label for="reminderTime" class="form-label">Reminder</label>
         <input type="time" id="reminderTime" class="form-input"
           [value]="getTimeInputValue(reminderTime())"
           (change)="onTimeChange($any($event.target).value)"
@@ -94,7 +93,7 @@
       </div>
 
       <div class="form-group">
-        <label for="estimatedTime" class="form-label">Estimated Time (minutes)</label>
+        <label for="estimatedTime" class="form-label">Estimate (minutes)</label>
         <input type="number" id="estimatedTime" class="form-input" [(ngModel)]="estimatedTime"
           name="estimatedTime" min="0" [max]="limits.maxEstimatedMinutes" step="15" placeholder="0">
       </div>
@@ -109,7 +108,7 @@
       </div>
 
       <div class="form-group">
-        <label for="notes" class="form-label">Additional Notes</label>
+        <label for="notes" class="form-label">Notes</label>
         <div class="voice-field">
         <textarea id="notes" class="form-textarea" [(ngModel)]="notes" name="notes"
           placeholder="Any additional notes (optional)" rows="2" [maxlength]="limits.notes"></textarea>
@@ -129,7 +128,7 @@
               <input type="checkbox" [checked]="st.done" (change)="toggleSubtask(st.id)">
               <span [class.done]="st.done">{{ st.title }}</span>
             </label>
-            <button type="button" class="subtask-remove" (click)="removeSubtask(st.id)" [attr.aria-label]="'Remove ' + st.title">✕</button>
+            <button type="button" class="subtask-remove" (click)="removeSubtask(st.id)" [attr.aria-label]="'Remove ' + st.title">×</button>
           </li>
         }
       </ul>
@@ -144,14 +143,14 @@
 
     <label class="pin-toggle">
       <input type="checkbox" [(ngModel)]="pinned" name="pinned">
-      <span>📌 Pin this task to the top</span>
+      <span>Pin this task to the top</span>
     </label>
 
     <div class="form-actions">
       <button type="button" class="btn btn-secondary" (click)="onCancel()" [disabled]="isSubmitting()">Cancel</button>
       <button type="submit" class="btn btn-primary" [disabled]="isSubmitting()">
         @if (!isSubmitting()) {
-          <span class="btn-content"><span class="btn-icon">✓</span>{{ isEdit ? 'Save Changes' : 'Create Task' }}</span>
+          <span class="btn-content">{{ isEdit ? 'Save changes' : 'Create task' }}</span>
         } @else {
           <span class="btn-content"><span class="btn-spinner">⟳</span>Saving...</span>
         }

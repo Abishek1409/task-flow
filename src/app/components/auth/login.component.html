@@ -1,150 +1,81 @@
-<div class="login-container">
-  <div class="login-card" [class.tf-shake]="shake()">
-    <!-- Header -->
-    <div class="login-header">
-      <div class="logo">
-        <span class="logo-icon"></span>
-        <h1 class="logo-title">TaskFlow</h1>
-      </div>
-      <p class="login-subtitle">Sign in to manage your tasks efficiently</p>
-    </div>
+<div class="auth-page">
+  <div class="auth-card" [class.tf-shake]="shake()">
+    <header class="auth-header">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>Sign in to TaskFlow</h1>
+      <p class="muted">Your tasks on every device: phone, laptop, tablet.</p>
+    </header>
 
-    <!-- Error Display -->
     @if (serverError()) {
       <div class="error-message" role="alert" animate.enter="tf-enter" animate.leave="tf-leave">
-        <div class="error-icon">⚠️</div>
+        <app-icon name="alert" [size]="18" />
         <div class="error-text">{{ serverError() }}</div>
       </div>
     }
 
-    <!-- Validation Errors -->
     @if (showValidationErrors() && validationErrors.length > 0) {
       <div class="validation-errors" role="alert" animate.enter="tf-enter" animate.leave="tf-leave">
-        <div class="error-icon">⚠️</div>
-        <div class="error-content">
-          <h4 class="error-title">Please fix the following errors:</h4>
-          <ul class="error-list">
-            @for (error of validationErrors; track error) { <li>{{ error }}</li> }
-          </ul>
-        </div>
+        <app-icon name="alert" [size]="18" />
+        <ul class="error-list">
+          @for (error of validationErrors; track error) { <li>{{ error }}</li> }
+        </ul>
       </div>
     }
 
-    <!-- Login Form -->
-    <form (ngSubmit)="onSubmit()" class="login-form" novalidate>
-      <!-- Email Field -->
+    <form (ngSubmit)="onSubmit()" class="auth-form" novalidate>
       <div class="form-group">
-        <label for="email" class="form-label">Email Address</label>
+        <label for="email" class="form-label">Email</label>
         <div class="input-wrapper">
-          <span class="input-icon">✉️</span>
-          <input 
-            type="email" 
-            id="email"
-            class="form-input"
-            [class.error]="showValidationErrors() && !email().trim()"
-            [(ngModel)]="email"
-            name="email"
-            placeholder="Enter your email"
-            autocomplete="username"
-            maxlength="254"
-            required>
+          <span class="input-icon"><app-icon name="mail" [size]="18" /></span>
+          <input type="email" id="email" class="form-input" [class.error]="showValidationErrors() && !email().trim()"
+            [(ngModel)]="email" name="email" placeholder="you@example.com"
+            autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false"
+            maxlength="254" required>
         </div>
       </div>
 
-      <!-- Password Field -->
       <div class="form-group">
-        <label for="password" class="form-label">Password</label>
+        <div class="label-row">
+          <label for="password" class="form-label">Password</label>
+          <button type="button" class="forgot-password-link" (click)="onForgotPassword()">Forgot password?</button>
+        </div>
         <div class="input-wrapper">
-          <span class="input-icon">🔐</span>
-          <input 
-            [type]="showPassword() ? 'text' : 'password'"
-            id="password"
-            class="form-input"
+          <span class="input-icon"><app-icon name="lock" [size]="18" /></span>
+          <input [type]="showPassword() ? 'text' : 'password'" id="password" class="form-input"
             [class.error]="showValidationErrors() && !password()"
-            (keyup)="onPasswordKey($event)"
-            maxlength="128"
-            [(ngModel)]="password"
-            name="password"
-            placeholder="Enter your password"
-            autocomplete="current-password"
-            required>
-          <button 
-            type="button"
-            class="password-toggle"
-            (click)="togglePasswordVisibility()"
+            [(ngModel)]="password" name="password" placeholder="Your password"
+            autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"
+            (keyup)="onPasswordKey($event)" maxlength="128" required>
+          <button type="button" class="password-toggle" (click)="togglePasswordVisibility()"
             [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
-            <span class="toggle-icon">{{ showPassword() ? '👁️' : '👁️‍🗨️' }}</span>
+            <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="18" />
           </button>
         </div>
-      </div>
-
-      @if (capsLock()) {
-        <p class="caps-warning" role="status" animate.enter="tf-enter" animate.leave="tf-leave">⇪ Caps Lock is on</p>
-      }
-
-      <!-- Remember Me & Forgot Password -->
-      <div class="form-options">
-        <label class="checkbox-wrapper">
-          <input 
-            type="checkbox" 
-            [(ngModel)]="rememberMe"
-            name="rememberMe"
-            class="checkbox-input">
-          <span class="checkbox-custom"></span>
-          <span class="checkbox-label">Remember me for 7 days</span>
-        </label>
-        
-        <button 
-          type="button"
-          class="forgot-password-link"
-          (click)="onForgotPassword()">
-          Forgot password?
-        </button>
-      </div>
-
-      <!-- Submit Button -->
-      <button 
-        type="submit" 
-        class="login-btn"
-        [disabled]="isSubmitting()">
-        @if (!isSubmitting()) {
-          <span class="btn-content"><span class="btn-icon">🚀</span>Sign In</span>
-        } @else {
-          <span class="btn-content"><span class="btn-spinner">⟳</span>Signing In...</span>
+        @if (capsLock()) {
+          <p class="caps-warning" role="status" animate.enter="tf-enter" animate.leave="tf-leave">Caps Lock is on</p>
         }
+      </div>
+
+      <label class="checkbox-wrapper">
+        <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe" class="checkbox-input">
+        <span class="checkbox-custom"></span>
+        <span class="checkbox-label">Keep me signed in for 30 days</span>
+      </label>
+
+      <button type="submit" class="login-btn" [disabled]="isSubmitting()">
+        @if (!isSubmitting()) { Sign in } @else { <span class="btn-spinner"><app-icon name="progress" [size]="18" /></span> Signing in… }
       </button>
 
-      <!-- Demo Login Button -->
-      <button 
-        type="button" 
-        class="demo-login-btn"
-        (click)="onDemoLogin()"
-        [disabled]="isSubmitting()">
-        <span class="btn-content">
-          <span class="btn-icon">🎮</span>
-          Try Demo Account
-        </span>
+      <div class="divider"><span>or</span></div>
+
+      <button type="button" class="demo-login-btn" (click)="onDemoLogin()" [disabled]="isSubmitting()">
+        <app-icon name="sparkle" [size]="18" /> Try a demo account
       </button>
     </form>
 
-    <!-- Footer -->
-    <div class="login-footer">
-      <p class="footer-text">
-        New to TaskFlow? 
-        <button 
-          type="button" 
-          class="register-link"
-          (click)="onRegister()">
-          Create an account
-        </button>
-      </p>
-    </div>
-  </div>
-
-  <!-- Background Decoration -->
-  <div class="background-decoration">
-    <div class="decoration-circle circle-1"></div>
-    <div class="decoration-circle circle-2"></div>
-    <div class="decoration-circle circle-3"></div>
+    <p class="auth-footer">
+      New to TaskFlow?
+      <button type="button" class="register-link" (click)="onRegister()">Create an account</button>
+    </p>
   </div>
 </div>

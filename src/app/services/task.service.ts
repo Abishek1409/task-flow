@@ -1,78 +1,98 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import {
   Subtask, Task, TaskFilter, TaskInput, TaskStats, TaskStatus,
   TASK_LIMITS, TASK_PRIORITIES, TASK_STATUSES
 } from '../models/task.model';
+import { ApiError, ApiService } from './api.service';
 import { SecurityService } from './security.service';
 
-const STORAGE_KEY = 'tasks';
 const EXPORT_FORMAT = 'taskflow-export';
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const SAVE_DELAY_MS = 600;
+const LEGACY_TASKS_KEY = 'tasks';
 
-type TaskStore = Record<string, Task[]>;
+export type SyncState = 'idle' | 'loading' | 'saving' | 'saved' | 'offline' | 'error';
 
+/**
+ * Tasks live on the server so they follow the account to every device. Edits apply instantly
+ * in memory and are saved in the background (debounced). If another device saved first, the
+ * server answers 409 and the two lists are merged by `updatedAt` instead of one overwriting the other.
+ */
 @Injectable({ providedIn: 'root' })
 export class TaskService {
   private security = inject(SecurityService);
+  private api = inject(ApiService);
+  private zone = inject(NgZone);
 
-  private tasks = signal<TaskStore>(this.emptyStore());
+  private tasks = signal<Task[]>([]);
   private filter = signal<TaskFilter>({});
-  /** A signal (not a plain field) so the computed views below react to login/logout. */
   private currentUserId = signal<string | null>(null);
+  private rev = 0;
+  private dirty = false;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private saving: Promise<void> | null = null;
+  /** Ids deleted locally since the last successful save, so a merge does not resurrect them. */
+  private pendingDeletes = new Set<string>();
 
-  private readonly userTasks = computed(() => {
-    const id = this.currentUserId();
-    return id ? this.tasks()[id] ?? [] : [];
-  });
-
-  public readonly allTasks = this.userTasks;
+  public readonly syncState = signal<SyncState>('idle');
+  public readonly allTasks = this.tasks.asReadonly();
   public readonly currentFilter = this.filter.asReadonly();
-  public readonly filteredTasks = computed(() => this.applyFilters(this.userTasks(), this.filter()));
-  public readonly taskStats = computed(() => this.calculateStats(this.userTasks()));
+  public readonly filteredTasks = computed(() => this.applyFilters(this.tasks(), this.filter()));
+  public readonly taskStats = computed(() => this.calculateStats(this.tasks()));
   public readonly categories = computed(() =>
-    Array.from(new Set(this.userTasks().map(t => t.category).filter(Boolean))).sort()
+    Array.from(new Set(this.tasks().map(t => t.category).filter(Boolean))).sort()
   );
 
   constructor() {
-    this.loadTasksFromStorage();
-    // Keep tabs in sync: another tab changing tasks should not be overwritten by stale state here.
-    if (typeof window !== 'undefined') {
-      window.addEventListener('storage', e => {
-        if (e.key === STORAGE_KEY) this.loadTasksFromStorage();
-      });
-    }
+    if (typeof window === 'undefined') return;
+    window.addEventListener('online', () => this.dirty && this.scheduleSave(0));
+    // Pick up changes made on another device when the user comes back to this tab or app.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') this.zone.run(() => this.refresh());
+      else this.flushOnHide();
+    });
   }
 
   // ---------- Session ----------
 
-  setCurrentUser(userId: string | null): void {
-    if (userId !== null && !this.security.isSafeKey(userId)) return;
+  async setCurrentUser(userId: string | null): Promise<void> {
     if (this.currentUserId() === userId) return;
+    this.cancelTimer();
     this.currentUserId.set(userId);
     this.filter.set({});
-    if (userId) this.loadTasksFromStorage();
+    this.tasks.set([]);
+    this.rev = 0;
+    this.dirty = false;
+    this.pendingDeletes.clear();
+    if (userId) await this.load();
+    else this.syncState.set('idle');
   }
 
-  /** Kept for compatibility with existing callers. */
-  loadUserTasks(userId: string | undefined): void {
-    if (userId) this.setCurrentUser(userId);
+  /** Reload from the server unless there are unsaved local edits. */
+  async refresh(): Promise<void> {
+    if (!this.currentUserId() || this.dirty || this.saving) return;
+    await this.load(true);
+  }
+
+  /** Wait until every pending edit has been saved (used before logout). */
+  async flush(): Promise<void> {
+    this.cancelTimer();
+    if (this.dirty) await this.save();
+    else if (this.saving) await this.saving;
   }
 
   // ---------- CRUD ----------
 
   addTask(input: Partial<TaskInput>, userId?: string): Task | null {
     const owner = this.currentUserId();
-    // A task can only be created for the logged-in user, whatever id the caller passes.
     if (!owner || (userId && userId !== owner)) return null;
-    if (this.userTasks().length >= TASK_LIMITS.maxTasksPerUser) {
+    if (this.tasks().length >= TASK_LIMITS.maxTasksPerUser) {
       throw new Error(`You can keep at most ${TASK_LIMITS.maxTasksPerUser} tasks.`);
     }
-
     const now = new Date();
     const task = this.normalizeTask({ ...input, id: this.security.generateId(), createdAt: now, updatedAt: now }, owner);
     if (!task) return null;
     if (task.status === 'completed') task.completedAt = now;
-
     this.mutate(list => [task, ...list]);
     return task;
   }
@@ -88,59 +108,58 @@ export class TaskService {
       if (existing.id !== id) return existing;
       const merged = this.normalizeTask({ ...existing, ...this.pickInput(patch), id, createdAt: existing.createdAt, updatedAt: new Date() }, owner);
       if (!merged) return existing;
-      if (merged.status === 'completed' && existing.status !== 'completed') merged.completedAt = new Date();
       if (merged.status !== 'completed') merged.completedAt = null;
-      if (merged.status === 'completed' && existing.completedAt) merged.completedAt = existing.completedAt;
+      else merged.completedAt = existing.status === 'completed' && existing.completedAt ? existing.completedAt : new Date();
       updated = merged;
       return merged;
     }));
     return updated;
   }
 
-  /** Deletes a task and returns it so the caller can offer "Undo". */
   deleteTask(taskId: string): Task | null {
-    const removed = this.userTasks().find(t => t.id === taskId) ?? null;
-    if (removed) this.mutate(list => list.filter(t => t.id !== taskId));
+    const removed = this.tasks().find(t => t.id === taskId) ?? null;
+    if (removed) {
+      this.pendingDeletes.add(taskId);
+      this.mutate(list => list.filter(t => t.id !== taskId));
+    }
     return removed;
   }
 
   restoreTask(task: Task): void {
     const owner = this.currentUserId();
-    if (!owner || task.userId !== owner || this.userTasks().some(t => t.id === task.id)) return;
-    this.mutate(list => [task, ...list]);
+    if (!owner || task.userId !== owner || this.tasks().some(t => t.id === task.id)) return;
+    this.pendingDeletes.delete(task.id);
+    this.mutate(list => [{ ...task, updatedAt: new Date() }, ...list]);
   }
 
   setStatus(taskId: string, status: TaskStatus): void {
     this.updateTask(taskId, { status });
   }
 
-  /** pending → in-progress → completed → pending */
   cycleStatus(taskId: string): void {
-    const task = this.userTasks().find(t => t.id === taskId);
+    const task = this.tasks().find(t => t.id === taskId);
     if (!task) return;
-    const next = TASK_STATUSES[(TASK_STATUSES.indexOf(task.status) + 1) % TASK_STATUSES.length];
-    this.setStatus(taskId, next);
+    this.setStatus(taskId, TASK_STATUSES[(TASK_STATUSES.indexOf(task.status) + 1) % TASK_STATUSES.length]);
   }
 
   toggleTaskStatus(taskId: string): void {
-    const task = this.userTasks().find(t => t.id === taskId);
+    const task = this.tasks().find(t => t.id === taskId);
     if (task) this.setStatus(taskId, task.status === 'completed' ? 'pending' : 'completed');
   }
 
   togglePin(taskId: string): void {
-    const task = this.userTasks().find(t => t.id === taskId);
+    const task = this.tasks().find(t => t.id === taskId);
     if (task) this.updateTask(taskId, { pinned: !task.pinned });
   }
 
   toggleSubtask(taskId: string, subtaskId: string): void {
-    const task = this.userTasks().find(t => t.id === taskId);
+    const task = this.tasks().find(t => t.id === taskId);
     if (!task) return;
-    const subtasks = task.subtasks.map(s => (s.id === subtaskId ? { ...s, done: !s.done } : s));
-    this.updateTask(taskId, { subtasks });
+    this.updateTask(taskId, { subtasks: task.subtasks.map(s => (s.id === subtaskId ? { ...s, done: !s.done } : s)) });
   }
 
   duplicateTask(taskId: string): Task | null {
-    const task = this.userTasks().find(t => t.id === taskId);
+    const task = this.tasks().find(t => t.id === taskId);
     if (!task) return null;
     return this.addTask({
       ...task,
@@ -150,10 +169,12 @@ export class TaskService {
     });
   }
 
-  /** Removes all completed tasks and returns them for undo. */
   clearCompleted(): Task[] {
-    const removed = this.userTasks().filter(t => t.status === 'completed');
-    if (removed.length) this.mutate(list => list.filter(t => t.status !== 'completed'));
+    const removed = this.tasks().filter(t => t.status === 'completed');
+    if (removed.length) {
+      removed.forEach(t => this.pendingDeletes.add(t.id));
+      this.mutate(list => list.filter(t => t.status !== 'completed'));
+    }
     return removed;
   }
 
@@ -161,37 +182,22 @@ export class TaskService {
     tasks.forEach(t => this.restoreTask(t));
   }
 
-  /** Removes every task for a user (account deletion). */
-  deleteUserData(userId: string): void {
-    if (!this.security.isSafeKey(userId)) return;
-    this.tasks.update(store => {
-      const next = this.cloneStore(store);
-      delete next[userId];
-      return next;
-    });
-    this.saveTasksToStorage();
-  }
-
-  // ---------- Import / export ----------
+  // ---------- Import / export / migration ----------
 
   exportTasks(): string {
     return JSON.stringify({
       format: EXPORT_FORMAT,
       version: 1,
       exportedAt: new Date().toISOString(),
-      tasks: this.userTasks().map(({ userId, ...rest }) => rest)
+      tasks: this.tasks().map(({ userId, ...rest }) => rest)
     }, null, 2);
   }
 
-  /**
-   * Imports tasks from an export file. Untrusted input: size-limited, schema-checked,
-   * every field re-validated, ids regenerated, and ownership forced to the current user.
-   */
+  /** Untrusted file: size-limited, schema-checked, every field re-validated, ids regenerated. */
   importTasks(json: string): { imported: number; skipped: number } {
     const owner = this.currentUserId();
     if (!owner) throw new Error('You must be signed in to import tasks.');
     if (json.length > MAX_IMPORT_BYTES) throw new Error('File is too large (max 2 MB).');
-
     let parsed: unknown;
     try {
       parsed = JSON.parse(json);
@@ -202,17 +208,42 @@ export class TaskService {
     if (!data || data.format !== EXPORT_FORMAT || !Array.isArray(data.tasks)) {
       throw new Error('This is not a TaskFlow export file.');
     }
+    return this.addMany(data.tasks, true);
+  }
 
-    const room = TASK_LIMITS.maxTasksPerUser - this.userTasks().length;
-    const imported: Task[] = [];
-    let skipped = 0;
-    for (const raw of data.tasks) {
-      if (imported.length >= room) { skipped++; continue; }
-      const task = this.normalizeTask({ ...(raw as object), id: this.security.generateId() }, owner);
-      if (task) imported.push(task); else skipped++;
+  /** Moves tasks saved by the old browser-only version (for a migrated account) to the server. */
+  async importLegacyTasks(localUserId: string): Promise<number> {
+    try {
+      const all = JSON.parse(localStorage.getItem(LEGACY_TASKS_KEY) ?? '{}');
+      if (!all || typeof all !== 'object' || !this.security.isSafeKey(localUserId)) return 0;
+      const list = Array.isArray(all[localUserId]) ? all[localUserId] : [];
+      const { imported } = this.addMany(list, false);
+      await this.flush();
+      delete all[localUserId];
+      localStorage.setItem(LEGACY_TASKS_KEY, JSON.stringify(all));
+      return imported;
+    } catch {
+      return 0;
     }
-    if (imported.length) this.mutate(list => [...imported, ...list]);
-    return { imported: imported.length, skipped };
+  }
+
+  async seedDemoTasks(): Promise<void> {
+    const day = 86_400_000;
+    const today = new Date();
+    today.setHours(17, 0, 0, 0);
+    const at = (offset: number) => new Date(today.getTime() + offset * day);
+    const samples: Partial<TaskInput>[] = [
+      { title: 'Read "Designing Data-Intensive Applications" ch. 3', priority: 'low', category: 'Learning', tags: ['reading'], estimatedTime: 60 },
+      { title: 'Update CV', priority: 'medium', status: 'completed', category: 'Career', dueDate: at(-1), tags: ['career'] },
+      { title: 'Plan weekend trip', priority: 'low', category: 'Personal', dueDate: at(4), tags: ['travel'],
+        subtasks: [{ id: 'd1', title: 'Pick destination', done: false }, { id: 'd2', title: 'Book hotel', done: false }] },
+      { title: 'Review pull request #42', priority: 'medium', category: 'Work', dueDate: at(1), tags: ['code-review'], estimatedTime: 45 },
+      { title: 'Pay electricity bill', priority: 'high', category: 'Personal', dueDate: at(-2), tags: ['bills'] },
+      { title: 'Prepare sprint demo', priority: 'high', status: 'in-progress', category: 'Work', dueDate: at(0), tags: ['demo', 'sprint'], pinned: true,
+        subtasks: [{ id: 'd3', title: 'Record walkthrough', done: true }, { id: 'd4', title: 'Write release notes', done: false }, { id: 'd5', title: 'Book meeting room', done: false }] }
+    ];
+    samples.forEach(s => this.addTask({ ...s, subtasks: (s.subtasks ?? []).map(st => ({ ...st, id: this.security.generateId() })) }));
+    await this.flush();
   }
 
   // ---------- Filtering ----------
@@ -229,17 +260,126 @@ export class TaskService {
     return this.filter();
   }
 
-  // ---------- Internals ----------
+  // ---------- Sync internals ----------
 
-  private mutate(fn: (list: Task[]) => Task[]): void {
+  private async load(quiet = false): Promise<void> {
     const owner = this.currentUserId();
     if (!owner) return;
-    this.tasks.update(store => {
-      const next = this.cloneStore(store);
-      next[owner] = fn(store[owner] ?? []);
-      return next;
-    });
-    this.saveTasksToStorage();
+    if (!quiet) this.syncState.set('loading');
+    try {
+      const data = await this.api.get<{ rev: number; tasks: unknown[] }>('tasks');
+      if (this.currentUserId() !== owner || this.dirty) return; // user switched or edited meanwhile
+      this.rev = data.rev;
+      this.tasks.set(this.normalizeList(data.tasks, owner));
+      this.syncState.set('saved');
+    } catch (e) {
+      this.syncState.set(e instanceof ApiError && e.status === 0 ? 'offline' : 'error');
+    }
+  }
+
+  private mutate(fn: (list: Task[]) => Task[]): void {
+    if (!this.currentUserId()) return;
+    this.tasks.update(fn);
+    this.dirty = true;
+    this.scheduleSave(SAVE_DELAY_MS);
+  }
+
+  private scheduleSave(delay: number): void {
+    this.cancelTimer();
+    this.syncState.set('saving');
+    this.saveTimer = setTimeout(() => void this.save(), delay);
+  }
+
+  private cancelTimer(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+  }
+
+  private save(): Promise<void> {
+    if (this.saving) {
+      // Chain after the in-flight save so edits made meanwhile are not lost.
+      return (this.saving = this.saving.then(() => (this.dirty ? this.saveNow() : undefined)));
+    }
+    return (this.saving = this.saveNow().finally(() => (this.saving = null)));
+  }
+
+  private async saveNow(attempt = 0): Promise<void> {
+    const owner = this.currentUserId();
+    if (!owner || !this.dirty) return;
+    this.dirty = false;
+    this.syncState.set('saving');
+    try {
+      const { rev } = await this.api.put<{ rev: number }>('tasks', { rev: this.rev, tasks: this.serialize(this.tasks()) });
+      if (this.currentUserId() !== owner) return;
+      this.rev = rev;
+      this.pendingDeletes.clear();
+      this.syncState.set(this.dirty ? 'saving' : 'saved');
+    } catch (e) {
+      this.dirty = true;
+      if (e instanceof ApiError && e.status === 409 && attempt < 3) {
+        const current = e.body['current'] as { rev: number; tasks: unknown[] } | undefined;
+        if (current) {
+          this.mergeRemote(current.rev, current.tasks, owner);
+          return this.saveNow(attempt + 1);
+        }
+      }
+      this.syncState.set(e instanceof ApiError && e.status === 0 ? 'offline' : 'error');
+    }
+  }
+
+  /** Merge a newer server list with local edits: newest `updatedAt` wins, local deletes stick. */
+  private mergeRemote(rev: number, remoteRaw: unknown[], owner: string): void {
+    const byId = new Map<string, Task>();
+    for (const t of this.normalizeList(remoteRaw, owner)) if (!this.pendingDeletes.has(t.id)) byId.set(t.id, t);
+    for (const t of this.tasks()) {
+      const other = byId.get(t.id);
+      if (!other || t.updatedAt.getTime() >= other.updatedAt.getTime()) byId.set(t.id, t);
+    }
+    this.rev = rev;
+    this.tasks.set([...byId.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()));
+  }
+
+  /** Best effort save when the tab is hidden or the phone switches apps. */
+  private flushOnHide(): void {
+    if (!this.dirty || !this.currentUserId()) return;
+    const body = JSON.stringify({ rev: this.rev, tasks: this.serialize(this.tasks()) });
+    if (body.length > 60_000) {
+      void this.flush();
+      return;
+    }
+    this.cancelTimer();
+    void this.api.request('PUT', 'tasks', JSON.parse(body), { keepalive: true })
+      .then((r: any) => { this.rev = r.rev; this.dirty = false; this.pendingDeletes.clear(); this.syncState.set('saved'); })
+      .catch(() => this.scheduleSave(0));
+  }
+
+  private serialize(tasks: Task[]): unknown[] {
+    return tasks.map(({ userId, ...t }) => t);
+  }
+
+  private addMany(rawList: unknown[], newIds: boolean): { imported: number; skipped: number } {
+    const owner = this.currentUserId()!;
+    const room = TASK_LIMITS.maxTasksPerUser - this.tasks().length;
+    const existing = new Set(this.tasks().map(t => t.id));
+    const added: Task[] = [];
+    let skipped = 0;
+    for (const raw of rawList) {
+      if (added.length >= room) { skipped++; continue; }
+      const task = this.normalizeTask(newIds ? { ...(raw as object), id: this.security.generateId() } : raw, owner);
+      if (task && !existing.has(task.id)) {
+        existing.add(task.id);
+        added.push(task);
+      } else skipped++;
+    }
+    if (added.length) this.mutate(list => [...added, ...list]);
+    return { imported: added.length, skipped };
+  }
+
+  private normalizeList(raw: unknown[], owner: string): Task[] {
+    return (Array.isArray(raw) ? raw : [])
+      .slice(0, TASK_LIMITS.maxTasksPerUser)
+      .map(t => this.normalizeTask(t, owner))
+      .filter((t): t is Task => t !== null);
   }
 
   private pickInput(p: Partial<TaskInput>): Partial<TaskInput> {
@@ -256,8 +396,7 @@ export class TaskService {
     const s = this.security;
     const title = s.cleanText(raw.title, TASK_LIMITS.title);
     if (!title) return null;
-
-    const id = typeof raw.id === 'string' && s.isSafeKey(raw.id) ? raw.id : s.generateId();
+    const id = typeof raw.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(raw.id) && s.isSafeKey(raw.id) ? raw.id : s.generateId();
     const tags = Array.isArray(raw.tags)
       ? Array.from(new Set(raw.tags.map((t: unknown) => s.cleanText(t, TASK_LIMITS.tag).replace(/^#/, '')).filter(Boolean)))
           .slice(0, TASK_LIMITS.maxTags) as string[]
@@ -265,7 +404,7 @@ export class TaskService {
     const subtasks: Subtask[] = Array.isArray(raw.subtasks)
       ? raw.subtasks.slice(0, TASK_LIMITS.maxSubtasks)
           .map((st: any) => ({
-            id: typeof st?.id === 'string' && s.isSafeKey(st.id) ? st.id : s.generateId(),
+            id: typeof st?.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(st.id) && s.isSafeKey(st.id) ? st.id : s.generateId(),
             title: s.cleanText(st?.title, TASK_LIMITS.subtask),
             done: st?.done === true
           }))
@@ -273,7 +412,6 @@ export class TaskService {
       : [];
     const est = Number(raw.estimatedTime);
     const actual = Number(raw.actualTime);
-
     return {
       id,
       userId,
@@ -299,13 +437,11 @@ export class TaskService {
   private toDate(value: unknown): Date | null {
     if (value === null || value === undefined || value === '') return null;
     const d = value instanceof Date ? new Date(value.getTime()) : new Date(value as string);
-    // Reject invalid dates and absurd years (tampered storage / crafted imports).
     return isNaN(d.getTime()) || d.getFullYear() < 1970 || d.getFullYear() > 9999 ? null : d;
   }
 
   private applyFilters(tasks: Task[], filter: TaskFilter): Task[] {
     let result = [...tasks];
-
     if (filter.search) {
       const term = filter.search.toLowerCase().trim();
       if (term) {
@@ -352,7 +488,6 @@ export class TaskService {
       title: (a, b) => a.title.localeCompare(b.title)
     };
     const compare = comparators[filter.sortBy ?? 'smart'];
-    // Pinned tasks always float to the top.
     return result.sort((a, b) => Number(b.pinned) - Number(a.pinned) || compare(a, b));
   }
 
@@ -375,47 +510,5 @@ export class TaskService {
   private startOfToday(): Date {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  }
-
-  private emptyStore(): TaskStore {
-    return Object.create(null);
-  }
-
-  private cloneStore(store: TaskStore): TaskStore {
-    return Object.assign(this.emptyStore(), store);
-  }
-
-  private loadTasksFromStorage(): void {
-    try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
-      if (!raw) {
-        this.tasks.set(this.emptyStore());
-        return;
-      }
-      const data = JSON.parse(raw);
-      const store = this.emptyStore();
-      if (data && typeof data === 'object' && !Array.isArray(data)) {
-        for (const userId of Object.keys(data)) {
-          // Prototype-pollution guard: never trust keys from storage.
-          if (!this.security.isSafeKey(userId) || !Array.isArray(data[userId])) continue;
-          store[userId] = data[userId]
-            .slice(0, TASK_LIMITS.maxTasksPerUser)
-            .map((t: unknown) => this.normalizeTask(t, userId))
-            .filter((t: Task | null): t is Task => t !== null);
-        }
-      }
-      this.tasks.set(store);
-    } catch {
-      // Corrupt storage: start clean rather than crash the app.
-      this.tasks.set(this.emptyStore());
-    }
-  }
-
-  private saveTasksToStorage(): void {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.tasks()));
-    } catch {
-      // Quota exceeded or storage disabled; in-memory state stays valid for this session.
-    }
   }
 }

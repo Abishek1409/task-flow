@@ -1,32 +1,45 @@
 <a class="skip-link" href="#main">Skip to content</a>
-<div class="app-container">
-  @if (authService.isAuthenticated()) {
-    <header class="app-header" animate.enter="tf-enter">
-      <div class="header-left">
-        <h1 class="app-title"><span class="brand-dot"></span>TaskFlow</h1>
-      </div>
+@if (authService.isAuthenticated()) {
+  <header class="app-header">
+    <div class="wrap header-row">
+      <a class="brand" routerLink="/dashboard" aria-label="TaskFlow home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">TaskFlow</span>
+      </a>
 
       <nav class="header-nav" aria-label="Main">
-        <a class="nav-btn" routerLink="/dashboard" routerLinkActive="active">📊 Dashboard</a>
-        <a class="nav-btn" routerLink="/profile" routerLinkActive="active">👤 Profile</a>
+        <a class="nav-link" routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <app-icon name="grid" [size]="18" /><span>Tasks</span>
+        </a>
+        <a class="nav-link" routerLink="/profile" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <app-icon name="user" [size]="18" /><span>Profile</span>
+        </a>
       </nav>
 
       <div class="header-right">
-        <div class="user-info">
-          @if (authService.user()?.avatar; as avatar) {
-            <span class="user-avatar"><img [src]="avatar" alt=""></span>
-          }
-          <span class="user-name">{{ authService.user()?.firstName }} {{ authService.user()?.lastName }}</span>
-        </div>
-        <button class="logout-btn" (click)="onLogout()">🚪 Logout</button>
+        @if (syncLabel()) {
+          <span class="sync" [attr.data-state]="sync()" role="status" [title]="syncLabel()">
+            <app-icon [name]="sync() === 'offline' ? 'cloud-off' : 'cloud'" [size]="16" />
+            <span class="sync-text">{{ syncLabel() }}</span>
+          </span>
+        }
+        @if (authService.user(); as user) {
+          <span class="user-chip">
+            <img class="user-avatar" [src]="user.avatar" alt="">
+            <span class="user-name">{{ user.firstName }}</span>
+          </span>
+        }
+        <button type="button" class="icon-btn" (click)="onLogout()" aria-label="Sign out" title="Sign out">
+          <app-icon name="logout" [size]="18" />
+        </button>
       </div>
-    </header>
-  }
+    </div>
+  </header>
+}
 
-  <main id="main" class="app-main" tabindex="-1">
-    <router-outlet />
-  </main>
-</div>
+<main id="main" class="app-main" [class.with-header]="authService.isAuthenticated()" tabindex="-1">
+  <router-outlet />
+</main>
 
 <!-- Toasts: polite live region so screen readers announce them -->
 <div class="tf-toasts" role="status" aria-live="polite">
@@ -36,7 +49,9 @@
       @if (toast.actionLabel) {
         <button class="act" (click)="toastService.runAction(toast)">{{ toast.actionLabel }}</button>
       }
-      <button class="close" (click)="toastService.dismiss(toast.id)" aria-label="Dismiss notification">✕</button>
+      <button class="close" (click)="toastService.dismiss(toast.id)" aria-label="Dismiss notification">
+        <app-icon name="x" [size]="16" />
+      </button>
       <span class="bar" [style.animation-duration.ms]="toast.duration"></span>
     </div>
   }

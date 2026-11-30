@@ -1,7 +1,26 @@
 # Security review and threat model
 
-TaskFlow is a static Angular app with **no backend**. Accounts and tasks live in the browser's
-`localStorage`, and it is built to be served from Cloudflare Pages (or any static host).
+TaskFlow is an Angular app with a small API (Vercel Functions in `api/`) backed by Upstash Redis.
+Accounts and tasks live on the server, so one login works on every device. The browser holds only
+an `HttpOnly` session cookie. (Earlier versions stored everything in `localStorage`; on first sign-in
+such an account is moved to the server and the local copy deleted.)
+
+## Server-side controls (api/)
+
+| Threat | Control |
+|---|---|
+| Stolen password database | scrypt (N=2^15, r=8, p=1), 16-byte salt per user, constant-time compare |
+| Session theft by XSS | 256-bit random token in a `__Host-` cookie: `HttpOnly; Secure; SameSite=Lax`. Only its SHA-256 is stored. 12 h by default, 30 days with "keep me signed in" |
+| CSRF | `SameSite=Lax`, a required `X-Requested-With: taskflow` header (forces a CORS preflight that is never approved), and an Origin-must-match-host check on every write |
+| Brute force | Per-IP limit (30 logins / 15 min) and a per-account lockout with exponential back-off (30 s up to 15 min). Unknown emails still run scrypt, so timing doesn't reveal which accounts exist |
+| Account enumeration | The same message for an unknown email and a wrong password |
+| Broken access control | The user id always comes from the session, never the request body; every task route is scoped to it |
+| Lost updates across devices | Optimistic revision numbers: a stale write gets 409 plus the newer list, and the client merges by `updatedAt` |
+| Mass assignment | The profile PATCH whitelists fields; the password changes only through `/api/auth/password` (needs the current password; signs out other devices) |
+| Oversized / malicious input | 16 KB JSON limit (900 KB for tasks, 4 MB for audio), the same field validation as the client, reserved ids rejected |
+| Secrets | `GROQ_API_KEY` and the Redis token live only in Vercel environment variables; the browser never sees them. Errors are logged without bodies |
+| Abuse of paid APIs | Transcription needs a session and is limited to 60 clips per user per hour; demo creation is limited per IP, and demo data expires after 24 h |
+
 
 This review uses the checks Cloudflare applies to web apps: OWASP Top 10, security headers,
 client-side storage, abuse and brute force, and supply chain. Each threat below lists what was
@@ -36,21 +55,14 @@ wrong, what changed, and the risk that is left.
 | 13 | **Information disclosure** (A09 Logging) | `console.log` printed every user's tasks and ids | All debug logging removed. | None |
 | 14 | **Predictable IDs** | `Math.random()` | `crypto.randomUUID()` / `getRandomValues` | None |
 | 15 | **Spoofing via Unicode** | — | Control and bidi-override characters (U+202E…) are stripped from stored text. | None |
-| 17 | **Microphone / voice privacy** (voice dictation) | — (new feature) | The mic opens only on a click, for one field at a time, and closes when you click again, save or close the form, or after 60 s at most. `Permissions-Policy: microphone=(self)` keeps embedded third-party frames off the mic. Transcripts are treated as untrusted text: control characters stripped, length-limited, rendered as text. Spoken tasks open a form for review and are never saved straight away. | Chrome and Edge send the audio to Google/Microsoft speech services for recognition. TaskFlow itself never sends or stores audio. Firefox has no Web Speech recognition, so the mic button is hidden there. |
+| 17 | **Microphone / voice privacy** (voice dictation) | — (new feature) | Accurate mode records one clip with noise suppression, sends it once to `/api/transcribe` (Whisper via Groq) and stores nothing; silence is never sent. The mic opens only on a click, for one field at a time, and closes when you click again, save or close the form, or after 60 s at most. `Permissions-Policy: microphone=(self)` keeps embedded third-party frames off the mic. Transcripts are treated as untrusted text: control characters stripped, length-limited, rendered as text. Spoken tasks open a form for review and are never saved straight away. | Chrome and Edge send the audio to Google/Microsoft speech services for recognition. TaskFlow itself never sends or stores audio. Firefox has no Web Speech recognition, so the mic button is hidden there. |
 | 16 | **Account lifecycle** | No password change or delete | Password change (needs the current password; rotates the session). Account deletion (needs the password and typing `DELETE`; also deletes the user's tasks). | None |
 
-## What a backend would add
+## Still to add
 
-Some protections are impossible client-side. If TaskFlow gets an API (for example on Cloudflare
-Workers + D1), add:
-
-- **Argon2id** hashing on the server, and **`HttpOnly; Secure; SameSite=Lax` session cookies**.
-- **Cloudflare WAF rate-limiting rules** on `/api/login` and `/api/register`, with **Turnstile**
-  on both forms.
-- **Bot Fight Mode** and **Leaked Credentials Detection** turned on for the zone.
-- Server-side authorization on every task route, using `userId` from the session and never
-  from the request body.
-- Encrypted backups and email-based password reset.
+- Email verification and password reset by email (needs an email provider).
+- Bot protection (Turnstile or Vercel BotID) on the sign-up and login forms.
+- A breached-password check (Have I Been Pwned k-anonymity API) at sign-up.
 
 ## Verification
 

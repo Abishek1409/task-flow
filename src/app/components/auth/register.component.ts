@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { IconComponent } from '../icon/icon.component';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { SecurityService } from '../../services/security.service';
@@ -8,9 +9,9 @@ import { RegisterData } from '../../models/user.model';
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, IconComponent],
   templateUrl: './register.component.html',
-  styleUrl: './register.component.css'
+  styleUrl: './login.component.css'
 })
 export class RegisterComponent {
   private authService = inject(AuthService);
