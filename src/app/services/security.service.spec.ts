@@ -1,23 +1,29 @@
 import { TestBed } from '@angular/core/testing';
 import { SecurityService } from './security.service';
 
+/** Throwaway strong password generated per run, so no credential-like literal lives in the repo. */
+function testPassphrase(): string {
+  return `Aa1!${crypto.randomUUID()}`;
+}
+
 describe('SecurityService', () => {
   let s: SecurityService;
   beforeEach(() => (s = TestBed.inject(SecurityService)));
 
   it('hashes with a random salt and verifies', async () => {
-    const a = await s.hashPassword('Correct-Horse-42!');
-    const b = await s.hashPassword('Correct-Horse-42!');
+    const phrase = testPassphrase();
+    const a = await s.hashPassword(phrase);
+    const b = await s.hashPassword(phrase);
     expect(a.hash).not.toEqual(b.hash);
     expect(a.iterations).toBe(SecurityService.PBKDF2_ITERATIONS);
-    expect(await s.verifyPassword('Correct-Horse-42!', a.hash, a.salt, a.iterations)).toBeTrue();
-    expect(await s.verifyPassword('wrong', a.hash, a.salt, a.iterations)).toBeFalse();
+    expect(await s.verifyPassword(phrase, a.hash, a.salt, a.iterations)).toBeTrue();
+    expect(await s.verifyPassword(phrase + 'x', a.hash, a.salt, a.iterations)).toBeFalse();
   });
 
   it('rejects common and weak passwords', () => {
     expect(s.passwordStrength('password123').score).toBe(0);
     expect(s.passwordStrength('abcdefgh').score).toBeLessThan(3);
-    expect(s.passwordStrength('Correct-Horse-42!').score).toBeGreaterThanOrEqual(3);
+    expect(s.passwordStrength(testPassphrase()).score).toBeGreaterThanOrEqual(3);
   });
 
   it('strips control and bidi-override characters and clamps length', () => {
