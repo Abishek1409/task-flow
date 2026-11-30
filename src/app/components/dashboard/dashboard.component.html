@@ -1,148 +1,148 @@
-<!-- Loading state -->
-<ng-container *ngIf="isLoadingState">
-  <div class="loading-overlay">
-    <div class="spinner"></div>
-    <p>Loading your dashboard...</p>
+@if (isLoading()) {
+  <div class="dashboard" aria-busy="true">
+    <div class="tf-skeleton header-skeleton"></div>
+    <div class="skeleton-grid">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="tf-skeleton"></div> }
+    </div>
+    <span class="sr-only">Loading your dashboard…</span>
   </div>
-</ng-container>
-
-<!-- Dashboard content -->
-<div class="dashboard" *ngIf="!isLoadingState">
-  <!-- Dashboard Header -->
+} @else {
+<div class="dashboard">
   <header class="dashboard-header">
     <div class="header-content">
-      <div class="user-info" *ngIf="currentUser()">
-        <div class="user-avatar" [style.background-image]="'url(' + currentUser()?.avatar + ')'">
-          {{ !currentUser()?.avatar ? (currentUser()?.username || '')?.slice(0, 2)?.toUpperCase() : '' }}
+      @if (currentUser(); as user) {
+        <div class="user-info">
+          @if (user.avatar) {
+            <img class="user-avatar" [src]="user.avatar" alt="">
+          } @else {
+            <div class="user-avatar">{{ user.username.slice(0, 2).toUpperCase() }}</div>
+          }
+          <div>
+            <h2 class="dashboard-title">{{ greeting() }}, {{ user.firstName || 'there' }}!</h2>
+            <p class="dashboard-subtitle">
+              @if (stats().dueToday > 0) { {{ stats().dueToday }} due today · }
+              @if (stats().overdue > 0) { {{ stats().overdue }} overdue · }
+              Press <kbd>?</kbd> for shortcuts
+            </p>
+          </div>
         </div>
-        <div>
-          <h2 class="dashboard-title">Welcome back, {{ currentUser()?.firstName || 'User' }}!</h2>
-          <p class="dashboard-subtitle">Here's your personalized task dashboard</p>
-        </div>
-      </div>
-      <h2 class="dashboard-title" *ngIf="!currentUser()">Task Overview</h2>
+      }
     </div>
-    
+
     <div class="header-actions">
-      <button class="add-task-btn" (click)="toggleAddForm()">
-        <span class="btn-icon">+</span>
-        Add Task
+      <button type="button" class="ghost-action" (click)="onExport()" [disabled]="stats().total === 0" title="Download all tasks as JSON">⬇ Export</button>
+      <button type="button" class="ghost-action" (click)="onImportClick()" title="Import tasks from a TaskFlow export">⬆ Import</button>
+      <input #importInput type="file" accept=".json,application/json" class="sr-only" (change)="onImportFile($event)" tabindex="-1" aria-hidden="true">
+      <div class="voice-add" title="Say something like: “call the bank tomorrow, high priority”">
+        <app-voice-input label="a new task" (transcript)="onVoiceTask($event)" />
+        <span class="voice-add-label">Speak a task</span>
+      </div>
+      <button type="button" class="add-task-btn" (click)="openCreate()">
+        <span class="btn-icon">+</span> Add Task <kbd>N</kbd>
       </button>
     </div>
   </header>
 
-  <!-- Statistics Section -->
   <section class="stats-section">
-    <app-task-stats [stats]="stats()"></app-task-stats>
+    <app-task-stats [stats]="stats()" />
   </section>
 
-  <!-- View Tabs -->
-  <section class="view-tabs">
-    <button 
-      class="tab-btn"
-      [class.active]="selectedView() === 'all'"
-      (click)="onViewChange('all')">
-      📊 All Tasks
-    </button>
-    
-    <button 
-      class="tab-btn"
-      [class.active]="selectedView() === 'today'"
-      (click)="onViewChange('today')">
-      📅 Today
-    </button>
-    
-    <button 
-      class="tab-btn"
-      [class.active]="selectedView() === 'week'"
-      (click)="onViewChange('week')">
-      📆 This Week
-    </button>
-    
-    <button 
-      class="tab-btn"
-      [class.active]="selectedView() === 'overdue'"
-      (click)="onViewChange('overdue')">
-      ⚠️ Overdue
-    </button>
+  <section class="view-tabs" role="tablist" aria-label="Task views">
+    @for (v of views; track v.id; let i = $index) {
+      <button type="button" class="tab-btn" role="tab" [class.active]="selectedView() === v.id"
+        [attr.aria-selected]="selectedView() === v.id" (click)="onViewChange(v.id)" [title]="'Shortcut: ' + (i + 1)">
+        {{ v.label }}
+        @if (v.id === 'overdue' && stats().overdue > 0) { <span class="tab-badge">{{ stats().overdue }}</span> }
+      </button>
+    }
   </section>
 
-  <!-- Search and Filters Section -->
   <section class="search-filters">
     <div class="search-container">
       <div class="search-input-wrapper">
         <span class="search-icon">🔍</span>
-        <input 
-          type="text"
-          class="search-input"
-          placeholder="Search tasks..."
-          [value]="searchTerm()"
-          (input)="onSearchChange($any($event.target).value)">
+        <input #searchInput type="search" class="search-input" placeholder="Search tasks, tags, notes…  ( / )"
+          aria-label="Search tasks" maxlength="100" [value]="searchTerm()" (input)="onSearchChange($any($event.target).value)">
       </div>
     </div>
-    
     <div class="filters-container">
-      <app-task-filters 
-        [categories]="categories()" 
-        (filterChange)="onFilterChange($event)">
-      </app-task-filters>
+      <app-task-filters [categories]="categories()" (filterChange)="onFilterChange($event)" />
     </div>
   </section>
 
-  <!-- Task Form Modal -->
-  <div class="modal" [class.show]="showAddForm()">
-    <div class="modal-content">
-      <app-task-form 
-        [userId]="currentUser()?.id || ''"
-        (taskAdded)="onTaskAdded()" 
-        (canceled)="showAddForm.set(false)">
-      </app-task-form>
-    </div>
-  </div>
-
-  <!-- Tasks Section -->
   <section class="tasks-section">
     <div class="section-header">
       <h3 class="section-title">
-        {{ selectedView() === 'all' ? 'All Tasks' :
-           selectedView() === 'today' ? 'Today\'s Tasks' :
-           selectedView() === 'week' ? 'This Week\'s Tasks' :
-           'Overdue Tasks' }}
-        <span class="task-count">({{ tasks().length }})</span>
+        {{ sectionTitle() }} <span class="task-count">({{ tasks().length }})</span>
       </h3>
-      
-      <button 
-        class="clear-filters-btn"
-        (click)="onClearFilters()"
-        *ngIf="hasActiveFilters()">
-        🗑️ Clear Filters
-      </button>
+      <div class="section-actions">
+        @if (stats().completed > 0) {
+          <button type="button" class="clear-filters-btn" (click)="onClearCompleted()">🧹 Clear completed</button>
+        }
+        @if (hasActiveFilters()) {
+          <button type="button" class="clear-filters-btn" (click)="onClearFilters()" animate.enter="tf-enter" animate.leave="tf-leave">🗑️ Clear Filters</button>
+        }
+      </div>
     </div>
-    
-    <div class="tasks-grid" *ngIf="tasks().length > 0; else noTasks">
-      <app-task-card 
-        *ngFor="let task of tasks()"
-        [task]="task"
-        (statusToggle)="onTaskStatusToggle($event)"
-        (taskUpdate)="onTaskUpdated($event)"
-        (taskDelete)="onTaskDeleted($event)">
-      </app-task-card>
-    </div>
-    
-    <ng-template #noTasks>
-      <div class="no-tasks">
+
+    @if (tasks().length > 0) {
+      <div class="tasks-grid">
+        @for (task of tasks(); track task.id; let i = $index) {
+          <app-task-card
+            [task]="task"
+            [style.--i]="i < 12 ? i : 12"
+            animate.enter="card-enter"
+            animate.leave="tf-card-leave"
+            (statusToggle)="onTaskStatusToggle($event)"
+            (taskUpdate)="onTaskUpdated($event)"
+            (taskDelete)="onTaskDeleted($event)" />
+        }
+      </div>
+    } @else {
+      <div class="no-tasks" animate.enter="tf-enter">
         <div class="no-tasks-icon">📝</div>
         <h3 class="no-tasks-title">No tasks found</h3>
-        <p class="no-tasks-message">
-          {{ selectedView() === 'all' ? 'Create your first task to get started!' :
-             selectedView() === 'today' ? 'No tasks scheduled for today.' :
-             selectedView() === 'week' ? 'No tasks scheduled for this week.' :
-             'Great! You have no overdue tasks.' }}
-        </p>
-        <button class="add-first-task-btn" (click)="toggleAddForm()">
-          + Add Your First Task
-        </button>
+        <p class="no-tasks-message">{{ emptyMessage() }}</p>
+        <button type="button" class="create-first-task-btn" (click)="openCreate()">+ Add a task</button>
       </div>
-    </ng-template>
+    }
   </section>
 </div>
+}
+
+<!-- Create / edit dialog -->
+@if (showForm()) {
+  <div class="tf-modal-backdrop" animate.leave="tf-leave" (click)="closeForm()">
+    <div class="tf-modal" role="dialog" aria-modal="true" aria-labelledby="task-form-title" (click)="$event.stopPropagation()">
+      <app-task-form
+        [task]="editingTask()"
+        [draft]="draft()"
+        [defaultPriority]="defaultPriority()"
+        [userId]="currentUser()?.id || ''"
+        (taskAdded)="onTaskAdded()"
+        (taskSaved)="onTaskSaved()"
+        (canceled)="closeForm()" />
+    </div>
+  </div>
+}
+
+<!-- Keyboard shortcuts -->
+@if (showShortcuts()) {
+  <div class="tf-modal-backdrop" animate.leave="tf-leave" (click)="showShortcuts.set(false)">
+    <div class="tf-modal small" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" (click)="$event.stopPropagation()">
+      <div class="tf-dialog">
+        <h3 id="shortcuts-title">Keyboard shortcuts</h3>
+        <dl class="shortcut-list">
+          <dt><kbd>N</kbd></dt><dd>New task</dd>
+          <dt>🎤</dt><dd>“Speak a task”: e.g. “pay rent on friday, urgent, for finance”</dd>
+          <dt><kbd>/</kbd></dt><dd>Search</dd>
+          <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Switch view</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>Save task form</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close dialog</dd>
+          <dt><kbd>?</kbd></dt><dd>Toggle this help</dd>
+        </dl>
+        <div class="actions"><button type="button" (click)="showShortcuts.set(false)">Got it</button></div>
+      </div>
+    </div>
+  </div>
+}

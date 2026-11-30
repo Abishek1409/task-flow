@@ -373,3 +373,39 @@
     min-width: 120px;
   }
 }
+
+/* ---- Added: host, pin, menu, checklist, completion animations ---- */
+:host { display: block; }
+.task-card { border-top: 4px solid var(--accent, #e2e8f0); }
+.task-card.pinned { box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.12); }
+.task-card.overdue .priority-badge { animation: tf-pulse-ring 1.6s ease-out infinite; }
+.task-card.completed { transition: opacity var(--dur-slow) ease, filter var(--dur-slow) ease; filter: saturate(0.6); }
+.task-card .task-title { transition: color var(--dur) ease; }
+
+.task-status { background: transparent; border: none; font: inherit; }
+.status-icon { display: inline-block; }
+.status-icon.spinning { animation: tf-spin 2.4s linear infinite; }
+
+.pin-badge { display: inline-block; margin-right: 4px; }
+.task-actions { display: flex; align-items: center; }
+.dropdown-in { animation: tf-dropdown-in var(--dur) var(--ease-spring) both; transform-origin: top right; }
+@keyframes tf-dropdown-in { from { opacity: 0; transform: scale(0.85) translateY(-6px); } to { opacity: 1; transform: none; } }
+.details-in { animation: tf-fade-up var(--dur) var(--ease-out) both; }
+
+.subtask-progress { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.subtask-progress-bar { flex: 1; height: 6px; border-radius: 3px; background: #e2e8f0; overflow: hidden; }
+.subtask-progress-fill { height: 100%; background: linear-gradient(90deg, #ff6b00, #ff9d3f); border-radius: 3px; transition: width var(--dur-slow) var(--ease-out); }
+.subtask-progress-text { font-size: 0.8rem; color: #64748b; font-variant-numeric: tabular-nums; }
+.card-subtasks { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.card-subtasks label { display: flex; gap: 8px; align-items: center; cursor: pointer; color: #334155; }
+.card-subtasks .done { text-decoration: line-through; color: #94a3b8; }
+
+.status-toggle-btn { position: relative; overflow: visible; }
+.status-toggle-btn .check { display: inline-block; }
+.burst {
+  position: absolute; left: 14px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%;
+  border: 3px solid #10b981; pointer-events: none;
+  animation: tf-burst 0.6s var(--ease-out) forwards;
+}
+.toggle-details-btn .toggle-icon { display: inline-block; transition: transform var(--dur) var(--ease-out); }
+.toggle-details-btn.expanded .toggle-icon { transform: rotate(180deg); }

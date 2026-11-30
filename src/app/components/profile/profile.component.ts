@@ -1,94 +1,96 @@
-import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { SecurityService } from '../../services/security.service';
+import { ToastService } from '../../services/toast.service';
+import { ReminderService } from '../../services/reminder.service';
+import { TaskService } from '../../services/task.service';
 import { User, UserPreferences } from '../../models/user.model';
+import { CountUpDirective } from '../../directives/count-up.directive';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, CountUpDirective],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.css'
 })
-export class ProfileComponent {
+export class ProfileComponent implements OnInit {
   private authService = inject(AuthService);
+  private security = inject(SecurityService);
+  private toast = inject(ToastService);
+  private reminders = inject(ReminderService);
   private router = inject(Router);
+  protected taskStats = inject(TaskService).taskStats;
 
-  // Form data
   protected firstName = signal('');
   protected lastName = signal('');
   protected username = signal('');
   protected email = signal('');
   protected avatar = signal('');
 
-  // Preferences
-  protected theme = signal<'light' | 'dark' | 'auto'>('auto');
+  protected theme = signal<'light' | 'dark' | 'auto'>('dark');
   protected emailNotifications = signal(true);
-  protected pushNotifications = signal(true);
+  protected pushNotifications = signal(false);
   protected reminderNotifications = signal(true);
   protected defaultView = signal<'all' | 'today' | 'week' | 'overdue'>('all');
   protected defaultPriority = signal<'low' | 'medium' | 'high'>('medium');
 
-  // Form state
   protected isEditing = signal(false);
   protected isSaving = signal(false);
   protected showSuccessMessage = signal(false);
+  protected profileError = signal<string | null>(null);
 
-  // Computed properties
+  // Change password
+  protected currentPassword = signal('');
+  protected newPassword = signal('');
+  protected confirmNewPassword = signal('');
+  protected passwordError = signal<string | null>(null);
+  protected passwordStrength = computed(() => this.security.passwordStrength(this.newPassword()));
+  protected litSegments = computed(() => (this.newPassword() ? Math.max(1, this.passwordStrength().score) : 0));
+  protected readonly segments = [0, 1, 2, 3];
+
+  // Delete account
+  protected showDeleteDialog = signal(false);
+  protected deletePassword = signal('');
+  protected deleteConfirmText = signal('');
+  protected deleteError = signal<string | null>(null);
+
   protected get currentUser(): User | null {
     return this.authService.getCurrentUser();
   }
 
   protected get fullName(): string {
     const user = this.currentUser;
-    if (!user) return '';
-    return `${user.firstName} ${user.lastName}`;
+    return user ? `${user.firstName} ${user.lastName}` : '';
   }
 
   protected get memberSince(): string {
-    const user = this.currentUser;
-    if (!user) return '';
-    return user.createdAt.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
+    return this.currentUser?.createdAt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) ?? '';
   }
 
   protected get lastLogin(): string {
-    const user = this.currentUser;
-    if (!user) return '';
-    return user.lastLoginAt.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    return this.currentUser?.lastLoginAt.toLocaleString('en-US', {
+      year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    }) ?? '';
   }
 
-  // Lifecycle
   ngOnInit(): void {
     this.loadUserData();
   }
 
-  // Load user data into form
   private loadUserData(): void {
     const user = this.currentUser;
     if (!user) {
       this.router.navigate(['/login']);
       return;
     }
-
     this.firstName.set(user.firstName);
     this.lastName.set(user.lastName);
     this.username.set(user.username);
     this.email.set(user.email);
     this.avatar.set(user.avatar || '');
-
-    // Load preferences
     this.theme.set(user.preferences.theme);
     this.emailNotifications.set(user.preferences.notifications.email);
     this.pushNotifications.set(user.preferences.notifications.push);
@@ -97,89 +99,107 @@ export class ProfileComponent {
     this.defaultPriority.set(user.preferences.defaultPriority);
   }
 
-  // Toggle edit mode
   toggleEdit(): void {
     this.isEditing.update(edit => !edit);
-    if (!this.isEditing()) {
-      this.loadUserData(); // Reset form data
-    }
+    this.profileError.set(null);
+    if (!this.isEditing()) this.loadUserData();
   }
 
-  // Save profile changes
   async saveProfile(): Promise<void> {
     if (!this.isValid) return;
-
     this.isSaving.set(true);
-
-    try {
-      const updates: Partial<User> = {
-        firstName: this.firstName().trim(),
-        lastName: this.lastName().trim(),
-        username: this.username().trim(),
-        email: this.email().trim(),
-        avatar: this.avatar().trim() || undefined
-      };
-
-      const success = await this.authService.updateProfile(updates);
-      
-      if (success) {
-        this.showSuccessMessage.set(true);
-        this.isEditing.set(false);
-        
-        // Hide success message after 3 seconds
-        setTimeout(() => {
-          this.showSuccessMessage.set(false);
-        }, 3000);
-      }
-    } catch (error) {
-      console.error('Error saving profile:', error);
-    } finally {
-      this.isSaving.set(false);
+    this.profileError.set(null);
+    const success = await this.authService.updateProfile({
+      firstName: this.firstName(),
+      lastName: this.lastName(),
+      username: this.username(),
+      email: this.email(),
+      avatar: this.avatar() || undefined
+    });
+    this.isSaving.set(false);
+    if (success) {
+      this.isEditing.set(false);
+      this.flashSuccess();
+    } else {
+      this.profileError.set(this.authService.error() ?? 'Profile update failed.');
     }
   }
 
-  // Save preferences
   async savePreferences(): Promise<void> {
     this.isSaving.set(true);
+    const preferences: Partial<UserPreferences> = {
+      theme: this.theme(),
+      notifications: {
+        email: this.emailNotifications(),
+        push: this.pushNotifications(),
+        reminders: this.reminderNotifications()
+      },
+      defaultView: this.defaultView(),
+      defaultPriority: this.defaultPriority()
+    };
+    const success = await this.authService.updatePreferences(preferences);
+    this.isSaving.set(false);
+    if (success) this.flashSuccess();
+  }
 
+  /** Browser notifications need explicit permission, requested from this click. */
+  async onPushToggle(enabled: boolean): Promise<void> {
+    this.pushNotifications.set(enabled);
+    if (!enabled) return;
+    const permission = await this.reminders.requestPermission();
+    if (permission !== 'granted') {
+      this.pushNotifications.set(false);
+      this.toast.show('Browser notifications are blocked. You will still get in-app reminders.', 'warning');
+    }
+  }
+
+  async changePassword(): Promise<void> {
+    this.passwordError.set(null);
+    if (this.newPassword() !== this.confirmNewPassword()) {
+      this.passwordError.set('New passwords do not match.');
+      return;
+    }
+    this.isSaving.set(true);
     try {
-      const preferences: Partial<UserPreferences> = {
-        theme: this.theme(),
-        notifications: {
-          email: this.emailNotifications(),
-          push: this.pushNotifications(),
-          reminders: this.reminderNotifications()
-        },
-        defaultView: this.defaultView(),
-        defaultPriority: this.defaultPriority()
-      };
-
-      const success = await this.authService.updatePreferences(preferences);
-      
-      if (success) {
-        this.showSuccessMessage.set(true);
-        
-        // Hide success message after 3 seconds
-        setTimeout(() => {
-          this.showSuccessMessage.set(false);
-        }, 3000);
-      }
-    } catch (error) {
-      console.error('Error saving preferences:', error);
+      await this.authService.changePassword(this.currentPassword(), this.newPassword());
+      this.currentPassword.set('');
+      this.newPassword.set('');
+      this.confirmNewPassword.set('');
+      this.toast.success('Password changed. Other sessions were signed out.');
+    } catch (e) {
+      this.passwordError.set(e instanceof Error ? e.message : 'Could not change password.');
     } finally {
       this.isSaving.set(false);
     }
   }
 
-  // Validation
-  protected get isValid(): boolean {
-    return this.firstName().trim().length > 0 && 
-           this.lastName().trim().length > 0 && 
-           this.username().trim().length > 0 && 
-           this.email().trim().length > 0;
+  openDeleteDialog(): void {
+    this.deletePassword.set('');
+    this.deleteConfirmText.set('');
+    this.deleteError.set(null);
+    this.showDeleteDialog.set(true);
   }
 
-  // Navigation
+  async confirmDelete(): Promise<void> {
+    if (this.deleteConfirmText() !== 'DELETE') {
+      this.deleteError.set('Type DELETE to confirm.');
+      return;
+    }
+    this.isSaving.set(true);
+    try {
+      await this.authService.deleteAccount(this.deletePassword());
+      this.showDeleteDialog.set(false);
+    } catch (e) {
+      this.deleteError.set(e instanceof Error ? e.message : 'Could not delete account.');
+    } finally {
+      this.isSaving.set(false);
+    }
+  }
+
+  protected get isValid(): boolean {
+    return !!(this.firstName().trim() && this.lastName().trim() && this.username().trim() && this.email().trim());
+  }
+
   onBackToDashboard(): void {
     this.router.navigate(['/dashboard']);
   }
@@ -188,17 +208,14 @@ export class ProfileComponent {
     this.authService.logout();
   }
 
-  // Avatar generation
   generateNewAvatar(): void {
-    const user = this.currentUser;
-    if (user) {
-      const colors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
-      const color = colors[Math.floor(Math.random() * colors.length)];
-      const initials = `${this.firstName().charAt(0)}${this.lastName().charAt(0)}`.toUpperCase();
-      
-      const newAvatar = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" fill="${color}"/><text x="20" y="25" font-family="Arial" font-size="16" fill="white" text-anchor="middle">${initials}</text></svg>`;
-      
-      this.avatar.set(newAvatar);
-    }
+    const colors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#ff6b00'];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    this.avatar.set(this.security.buildAvatar(`${this.firstName().charAt(0)}${this.lastName().charAt(0)}`, color));
+  }
+
+  private flashSuccess(): void {
+    this.showSuccessMessage.set(true);
+    setTimeout(() => this.showSuccessMessage.set(false), 3000);
   }
 }

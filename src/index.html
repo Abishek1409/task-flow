@@ -1,26 +1,23 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <style>
-    html, body {
-      height: 100%;
-      margin: 0;
-      padding: 0;
-      overflow-x: hidden;
-    }
-    body {
-      min-height: 100vh;
-      min-height: 100dvh;
-    }
-  </style>
   <meta charset="utf-8">
-  <title>Taskflow</title>
+  <!--
+    Baseline CSP for any host. On Cloudflare Pages the stricter header policy in public/_headers
+    (frame-ancestors, Trusted Types, HSTS...) is applied at the edge as well.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#121212">
+  <meta name="description" content="TaskFlow - every task in one calm dashboard.">
+  <title>TaskFlow</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>
   <app-root></app-root>
+  <noscript>TaskFlow needs JavaScript enabled.</noscript>
 </body>
 </html>

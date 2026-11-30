@@ -1,12 +1,8 @@
 <div class="filters-container">
   <div class="filters-row">
-    <!-- Priority Filter -->
     <div class="filter-group">
-      <label class="filter-label">Priority</label>
-      <select 
-        class="filter-select"
-        [value]="priorityFilter()"
-        (change)="onPriorityChange($any($event.target).value)">
+      <label class="filter-label" for="f-priority">Priority</label>
+      <select id="f-priority" class="filter-select" [value]="filter().priority ?? ''" (change)="onPriorityChange($any($event.target).value)">
         <option value="">All Priorities</option>
         <option value="high">High</option>
         <option value="medium">Medium</option>
@@ -14,13 +10,9 @@
       </select>
     </div>
 
-    <!-- Status Filter -->
     <div class="filter-group">
-      <label class="filter-label">Status</label>
-      <select 
-        class="filter-select"
-        [value]="statusFilter()"
-        (change)="onStatusChange($any($event.target).value)">
+      <label class="filter-label" for="f-status">Status</label>
+      <select id="f-status" class="filter-select" [value]="filter().status ?? ''" (change)="onStatusChange($any($event.target).value)">
         <option value="">All Statuses</option>
         <option value="pending">Pending</option>
         <option value="in-progress">In Progress</option>
@@ -28,29 +20,30 @@
       </select>
     </div>
 
-    <!-- Category Filter -->
     <div class="filter-group">
-      <label class="filter-label">Category</label>
-      <select 
-        class="filter-select"
-        [value]="categoryFilter()"
-        (change)="onCategoryChange($any($event.target).value)">
+      <label class="filter-label" for="f-category">Category</label>
+      <select id="f-category" class="filter-select" [value]="filter().category ?? ''" (change)="onCategoryChange($any($event.target).value)">
         <option value="">All Categories</option>
-        <option *ngFor="let category of categories" [value]="category">
-          {{ category }}
-        </option>
+        @for (category of categories; track category) {
+          <option [value]="category" [selected]="category === filter().category">{{ category }}</option>
+        }
       </select>
     </div>
 
-    <!-- Clear Filters Button -->
     <div class="filter-group">
-      <label class="filter-label">&nbsp;</label>
-      <button 
-        class="clear-filters-btn"
-        (click)="clearFilters()"
-        [disabled]="!hasActiveFilters()">
-        Clear Filters
-      </button>
+      <label class="filter-label" for="f-sort">Sort by</label>
+      <select id="f-sort" class="filter-select" [value]="filter().sortBy ?? 'smart'" (change)="onSortChange($any($event.target).value)">
+        <option value="smart">Smart (priority + due)</option>
+        <option value="dueDate">Due date</option>
+        <option value="priority">Priority</option>
+        <option value="created">Newest first</option>
+        <option value="title">Title A–Z</option>
+      </select>
+    </div>
+
+    <div class="filter-group">
+      <span class="filter-label">&nbsp;</span>
+      <button type="button" class="clear-filters-btn" (click)="clearFilters()" [disabled]="!hasActiveFilters()">Clear Filters</button>
     </div>
   </div>
 </div>

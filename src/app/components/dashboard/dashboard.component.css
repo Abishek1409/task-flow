@@ -402,3 +402,28 @@
     font-size: 0.8rem;
   }
 }
+
+/* ---- Added: grid, staggered cards, header actions, skeleton ---- */
+.tasks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+.card-enter { animation: tf-fade-up var(--dur-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.section-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.section-actions { display: flex; gap: 8px; }
+.header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.add-task-btn kbd { background: rgba(0, 0, 0, 0.25); color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+.add-task-btn .btn-icon { display: inline-block; transition: transform var(--dur) var(--ease-spring); }
+.add-task-btn:hover .btn-icon { transform: rotate(90deg); }
+.ghost-action { background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 10px; color: #fff; padding: 10px 14px; transition: background var(--dur-fast) ease, transform var(--dur-fast) ease; }
+.ghost-action:hover:not(:disabled) { background: rgba(0, 0, 0, 0.35); transform: translateY(-1px); }
+.dashboard-header .user-avatar { object-fit: cover; }
+.dashboard-subtitle kbd { background: rgba(0, 0, 0, 0.25); color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+.tab-btn { position: relative; transition: background var(--dur) ease, color var(--dur) ease, transform var(--dur-fast) ease; }
+.tab-btn:active { transform: scale(0.97); }
+.tab-badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--error); color: #fff; font-size: 0.75rem; animation: tf-pop 0.4s var(--ease-spring); }
+.header-skeleton { height: 110px; margin-bottom: 24px; }
+.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+.shortcut-list { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; margin-top: 12px; }
+.shortcut-list dd { color: var(--text-secondary); }
+.no-tasks-icon { animation: tf-pop 0.6s var(--ease-spring); }
+@media (max-width: 480px) { .tasks-grid { grid-template-columns: 1fr; } }
+.voice-add { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 22px; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); }
+.voice-add-label { color: #fff; font-weight: 500; font-size: 0.95rem; }

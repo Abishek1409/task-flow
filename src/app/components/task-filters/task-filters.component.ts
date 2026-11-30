@@ -1,66 +1,48 @@
-import { Component, Input, Output, signal, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { TaskFilter } from '../../models/task.model';
+import { Component, EventEmitter, Input, Output, computed, inject } from '@angular/core';
+import { TaskFilter, TaskPriority, TaskSort, TaskStatus } from '../../models/task.model';
+import { TaskService } from '../../services/task.service';
 
+/** Reads the filter straight from TaskService so "Clear filters" anywhere keeps the selects in sync. */
 @Component({
   selector: 'app-task-filters',
   standalone: true,
-  imports: [CommonModule, FormsModule],
   templateUrl: './task-filters.component.html',
   styleUrl: './task-filters.component.css'
 })
 export class TaskFiltersComponent {
+  private taskService = inject(TaskService);
+
   @Input() categories: string[] = [];
-  
   @Output() filterChange = new EventEmitter<TaskFilter>();
 
-  // Local filter state
-  protected priorityFilter = signal<string>('');
-  protected statusFilter = signal<string>('');
-  protected categoryFilter = signal<string>('');
+  protected filter = this.taskService.currentFilter;
+  protected hasActiveFilters = computed(() => {
+    const f = this.filter();
+    return !!(f.priority || f.status || f.category);
+  });
 
-  onPriorityChange(priority: string): void {
-    this.priorityFilter.set(priority);
-    this.emitFilterChange();
+  onPriorityChange(value: string): void {
+    this.emit({ priority: (value || undefined) as TaskPriority | undefined });
   }
 
-  onStatusChange(status: string): void {
-    this.statusFilter.set(status);
-    this.emitFilterChange();
+  onStatusChange(value: string): void {
+    this.emit({ status: (value || undefined) as TaskStatus | undefined });
   }
 
-  onCategoryChange(category: string): void {
-    this.categoryFilter.set(category);
-    this.emitFilterChange();
+  onCategoryChange(value: string): void {
+    this.emit({ category: value || undefined });
+  }
+
+  onSortChange(value: string): void {
+    this.emit({ sortBy: value as TaskSort });
   }
 
   clearFilters(): void {
-    this.priorityFilter.set('');
-    this.statusFilter.set('');
-    this.categoryFilter.set('');
-    this.emitFilterChange();
+    this.emit({ priority: undefined, status: undefined, category: undefined });
   }
 
-  private emitFilterChange(): void {
-    const filter: TaskFilter = {};
-    
-    if (this.priorityFilter()) {
-      filter.priority = this.priorityFilter() as 'low' | 'medium' | 'high';
-    }
-    
-    if (this.statusFilter()) {
-      filter.status = this.statusFilter() as 'pending' | 'in-progress' | 'completed';
-    }
-    
-    if (this.categoryFilter()) {
-      filter.category = this.categoryFilter();
-    }
-
-    this.filterChange.emit(filter);
-  }
-
-  hasActiveFilters(): boolean {
-    return !!(this.priorityFilter() || this.statusFilter() || this.categoryFilter());
+  private emit(patch: TaskFilter): void {
+    this.taskService.setFilter(patch);
+    this.filterChange.emit(this.filter());
   }
 }

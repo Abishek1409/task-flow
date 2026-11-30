@@ -1,42 +1,43 @@
+<a class="skip-link" href="#main">Skip to content</a>
 <div class="app-container">
-  <!-- Show navigation only when authenticated -->
-  <header *ngIf="authService.isAuthenticated()" class="app-header">
-    <div class="header-left">
-      <h1 class="app-title">{{ title() }}</h1>
-    </div>
-    
-    <nav class="header-nav">
-      <button 
-        class="nav-btn"
-        routerLink="/dashboard"
-        routerLinkActive="active">
-        📊 Dashboard
-      </button>
-      
-      <button 
-        class="nav-btn"
-        routerLink="/profile"
-        routerLinkActive="active">
-        👤 Profile
-      </button>
-    </nav>
-    
-    <div class="header-right">
-      <div class="user-info">
-        <span class="user-avatar" *ngIf="authService.user()?.avatar">
-          <img [src]="authService.user()?.avatar" [alt]="authService.user()?.firstName">
-        </span>
-        <span class="user-name">{{ authService.user()?.firstName }} {{ authService.user()?.lastName }}</span>
+  @if (authService.isAuthenticated()) {
+    <header class="app-header" animate.enter="tf-enter">
+      <div class="header-left">
+        <h1 class="app-title"><span class="brand-dot"></span>TaskFlow</h1>
       </div>
-      
-      <button class="logout-btn" (click)="onLogout()">
-        🚪 Logout
-      </button>
-    </div>
-  </header>
 
-  <!-- Main Content Area -->
-  <main class="app-main">
-    <router-outlet></router-outlet>
+      <nav class="header-nav" aria-label="Main">
+        <a class="nav-btn" routerLink="/dashboard" routerLinkActive="active">📊 Dashboard</a>
+        <a class="nav-btn" routerLink="/profile" routerLinkActive="active">👤 Profile</a>
+      </nav>
+
+      <div class="header-right">
+        <div class="user-info">
+          @if (authService.user()?.avatar; as avatar) {
+            <span class="user-avatar"><img [src]="avatar" alt=""></span>
+          }
+          <span class="user-name">{{ authService.user()?.firstName }} {{ authService.user()?.lastName }}</span>
+        </div>
+        <button class="logout-btn" (click)="onLogout()">🚪 Logout</button>
+      </div>
+    </header>
+  }
+
+  <main id="main" class="app-main" tabindex="-1">
+    <router-outlet />
   </main>
+</div>
+
+<!-- Toasts: polite live region so screen readers announce them -->
+<div class="tf-toasts" role="status" aria-live="polite">
+  @for (toast of toastService.toasts(); track toast.id) {
+    <div class="tf-toast" [class]="toast.kind" animate.leave="tf-leave">
+      <span class="msg">{{ toast.message }}</span>
+      @if (toast.actionLabel) {
+        <button class="act" (click)="toastService.runAction(toast)">{{ toast.actionLabel }}</button>
+      }
+      <button class="close" (click)="toastService.dismiss(toast.id)" aria-label="Dismiss notification">✕</button>
+      <span class="bar" [style.animation-duration.ms]="toast.duration"></span>
+    </div>
+  }
 </div>

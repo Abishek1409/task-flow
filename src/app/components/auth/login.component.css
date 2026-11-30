@@ -491,3 +491,12 @@
     font-size: 1rem;
   }
 }
+
+/* ---- Added ---- */
+.login-card { animation: tf-modal-in var(--dur-slow) var(--ease-spring) both; }
+.caps-warning { color: var(--warning); font-size: 0.85rem; margin: -6px 0 10px; }
+.decoration-circle { animation: tf-float 9s ease-in-out infinite alternate; }
+.circle-2 { animation-duration: 12s; }
+.circle-3 { animation-duration: 15s; }
+@keyframes tf-float { from { transform: translate(0, 0) scale(1); } to { transform: translate(30px, -40px) scale(1.08); } }
+.login-btn:not(:disabled):active, .demo-login-btn:not(:disabled):active { transform: scale(0.98); }

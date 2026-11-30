@@ -12,7 +12,16 @@ A comprehensive task management application built with Angular 20, featuring use
 - **Session Management**: Automatic login state persistence
 
 ### 📋 Task Management
-- **CRUD Operations**: Create, read, update, and delete tasks
+- **CRUD Operations**: Create, read, edit (pre-filled dialog), and delete tasks, with **Undo**
+- **Checklists**: Up to 20 sub-items per task, with a live progress bar on each card
+- **Pin, duplicate, cycle status**: Click a status chip to go pending → in progress → completed
+- **Bulk actions**: Clear all completed tasks (undoable)
+- **Import / export**: Back up your tasks to JSON and restore them (validated, max 2 MB)
+- **Voice input (speech-to-text)**: Tap 🎤 next to the title, description, notes or checklist to dictate,
+  with a live preview of the words as they're heard. On the dashboard, **"Speak a task"** turns a sentence like
+  *"pay rent on Friday, urgent, for finance"* into a pre-filled task (title, due date, priority, category)
+  for you to confirm. Works in Chrome and Edge.
+- **Reminders**: In-app reminders when a reminder time passes, plus optional browser notifications
 - **Task Organization**: Categorize tasks with custom categories and tags
 - **Priority Levels**: Set high, medium, or low priority for tasks
 - **Status Tracking**: Track task progress (pending, in-progress, completed)
@@ -22,7 +31,9 @@ A comprehensive task management application built with Angular 20, featuring use
 ### 🎯 Smart Filtering & Views
 - **Multiple Views**: All tasks, today, this week, or overdue
 - **Advanced Filters**: Filter by priority, status, and category
-- **Search Functionality**: Search across task titles, descriptions, and tags
+- **Search Functionality**: Search across titles, descriptions, tags, notes, and checklist items
+- **Sorting**: Smart (priority + due date), due date, priority, newest, or title; pinned tasks stay on top
+- **Keyboard shortcuts**: `N` new task, `/` search, `1`–`4` views, `Ctrl+Enter` save, `Esc` close, `?` help
 - **Real-time Updates**: Reactive UI with Angular Signals
 
 ### 📊 Analytics & Insights
@@ -34,8 +45,11 @@ A comprehensive task management application built with Angular 20, featuring use
 - **Responsive Design**: Works seamlessly on desktop, tablet, and mobile
 - **Glassmorphism Design**: Beautiful, modern interface with backdrop blur effects
 - **Dark Theme**: Eye-friendly dark color scheme
-- **Smooth Animations**: Engaging user interactions and transitions
-- **Accessibility**: Keyboard navigation and screen reader support
+- **Animations**: Staggered card entrances, animated leave on delete, spring-in dialogs, count-up
+  statistics, a completion "burst", sliding toasts with countdown bars, a shake on invalid forms,
+  an animated password-strength meter, and route cross-fades (View Transitions API). All of it is
+  turned off when the OS asks for reduced motion.
+- **Accessibility**: Skip link, focus-visible rings, ARIA live regions for toasts, labelled dialogs
 
 ## 🚀 Getting Started
 
@@ -121,7 +135,7 @@ src/
 - **Animations**: CSS transitions and keyframe animations
 
 ### Authentication
-- **JWT-like Tokens**: Secure authentication with localStorage persistence
+- **Session tokens**: 256-bit random tokens; only their SHA-256 hash is stored with the account
 - **Route Guards**: Protected routes for authenticated users
 - **User Sessions**: Automatic login state restoration
 - **Profile Management**: User preferences and settings
@@ -133,10 +147,6 @@ src/
 npm test
 ```
 
-### E2E Tests
-```bash
-npm run e2e
-```
 
 ## 🌐 Browser Support
 
@@ -154,10 +164,21 @@ The application is fully responsive and optimized for:
 
 ## 🔒 Security Features
 
-- **Input Validation**: Client-side and server-side validation
-- **XSS Protection**: Sanitized user inputs
-- **Route Protection**: Guarded routes for authenticated users
-- **Secure Storage**: Encrypted sensitive data storage
+See **[SECURITY.md](SECURITY.md)** for the full threat model. In short:
+
+- **PBKDF2-SHA256 password hashing** (210k iterations, per-user salt). Older base64 records are upgraded on login.
+- **Random session tokens** with expiry, a 30-minute idle timeout, sign-out across tabs, and token rotation when the password changes
+- **Brute-force lockout** with exponential back-off and no account enumeration
+- **Strong password policy** with a common-password blocklist and live strength meter
+- **Strict CSP + Trusted Types**, HSTS, anti-clickjacking, and other headers for Cloudflare Pages (`public/_headers`)
+- **Untrusted-data hygiene**: every stored or imported task is re-validated; prototype-pollution and Unicode-spoofing guards
+- **Change password** and **delete account** in the profile page
+
+## ☁️ Deploying to Cloudflare Pages
+
+1. Build command: `npm run build`, output directory: `dist/taskmanagement/browser`
+2. `public/_headers` (security headers) and `public/_redirects` (SPA fallback) are copied into the
+   build automatically.
 
 ## 🚀 Performance Features
 

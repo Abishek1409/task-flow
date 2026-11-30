@@ -12,10 +12,12 @@
   </div>
 
   <!-- Success Message -->
-  <div class="success-message" *ngIf="showSuccessMessage()">
-    <div class="success-icon">✅</div>
-    <div class="success-text">Profile updated successfully!</div>
-  </div>
+  @if (showSuccessMessage()) {
+    <div class="success-message" role="status" animate.enter="tf-enter" animate.leave="tf-leave">
+      <div class="success-icon">✅</div>
+      <div class="success-text">Saved successfully!</div>
+    </div>
+  }
 
   <div class="profile-content">
     <!-- Profile Information Section -->
@@ -35,22 +37,18 @@
         <!-- Avatar Section -->
         <div class="avatar-section">
           <div class="avatar-wrapper">
-            <img 
-              [src]="avatar() || currentUser?.avatar" 
-              [alt]="fullName"
-              class="user-avatar"
-              *ngIf="avatar() || currentUser?.avatar">
-            <div class="avatar-placeholder" *ngIf="!avatar() && !currentUser?.avatar">
-              {{ fullName.charAt(0) }}{{ fullName.charAt(fullName.length - 1) }}
-            </div>
+            @if (avatar() || currentUser?.avatar) {
+              <img [src]="avatar() || currentUser?.avatar" [alt]="fullName" class="user-avatar">
+            } @else {
+              <div class="avatar-placeholder">{{ fullName.charAt(0) }}{{ fullName.charAt(fullName.length - 1) }}</div>
+            }
           </div>
-          <button 
-            class="generate-avatar-btn"
-            (click)="generateNewAvatar()"
-            *ngIf="isEditing()">
-            <span class="btn-icon">🎨</span>
-            Generate New Avatar
-          </button>
+          @if (isEditing()) {
+            <button class="generate-avatar-btn" (click)="generateNewAvatar()" animate.enter="tf-enter">
+              <span class="btn-icon">🎨</span>
+              Generate New Avatar
+            </button>
+          }
         </div>
 
         <!-- Profile Form -->
@@ -111,23 +109,20 @@
             </div>
           </div>
 
-          <!-- Save Profile Button -->
-          <div class="form-actions" *ngIf="isEditing()">
-            <button 
-              type="button"
-              class="save-btn"
-              (click)="saveProfile()"
-              [disabled]="!isValid || isSaving()">
-              <span class="btn-content" *ngIf="!isSaving()">
-                <span class="btn-icon">💾</span>
-                Save Profile
-              </span>
-              <span class="btn-content" *ngIf="isSaving()">
-                <span class="btn-spinner">⟳</span>
-                Saving...
-              </span>
-            </button>
-          </div>
+          @if (profileError()) {
+            <p class="inline-error" role="alert" animate.enter="tf-enter">{{ profileError() }}</p>
+          }
+          @if (isEditing()) {
+            <div class="form-actions" animate.enter="tf-enter" animate.leave="tf-leave">
+              <button type="button" class="save-btn" (click)="saveProfile()" [disabled]="!isValid || isSaving()">
+                @if (!isSaving()) {
+                  <span class="btn-content"><span class="btn-icon">💾</span>Save Profile</span>
+                } @else {
+                  <span class="btn-content"><span class="btn-spinner">⟳</span>Saving...</span>
+                }
+              </button>
+            </div>
+          }
         </div>
       </div>
     </section>
@@ -145,6 +140,14 @@
         </div>
 
         <div class="stat-card">
+          <div class="stat-icon">🏁</div>
+          <div class="stat-content">
+            <div class="stat-label">Tasks Completed</div>
+            <div class="stat-value"><span [appCountUp]="taskStats().completed"></span> / {{ taskStats().total }}</div>
+          </div>
+        </div>
+
+        <div class="stat-card">
           <div class="stat-icon">🕒</div>
           <div class="stat-content">
             <div class="stat-label">Last Login</div>
@@ -158,18 +161,12 @@
     <section class="profile-section">
       <div class="section-header">
         <h2 class="section-title">Preferences</h2>
-        <button 
-          class="save-preferences-btn"
-          (click)="savePreferences()"
-          [disabled]="isSaving()">
-          <span class="btn-content" *ngIf="!isSaving()">
-            <span class="btn-icon">💾</span>
-            Save Preferences
-          </span>
-          <span class="btn-content" *ngIf="isSaving()">
-            <span class="btn-spinner">⟳</span>
-            Saving...
-          </span>
+        <button class="save-preferences-btn" (click)="savePreferences()" [disabled]="isSaving()">
+          @if (!isSaving()) {
+            <span class="btn-content"><span class="btn-icon">💾</span>Save Preferences</span>
+          } @else {
+            <span class="btn-content"><span class="btn-spinner">⟳</span>Saving...</span>
+          }
         </button>
       </div>
 
@@ -181,7 +178,6 @@
             class="preference-select"
             [(ngModel)]="theme"
             name="theme">
-            <option value="light">Light</option>
             <option value="dark">Dark</option>
             <option value="auto">Auto (System)</option>
           </select>
@@ -232,11 +228,12 @@
           <label class="checkbox-wrapper">
             <input 
               type="checkbox" 
-              [(ngModel)]="pushNotifications"
+              [ngModel]="pushNotifications()"
+              (ngModelChange)="onPushToggle($event)"
               name="pushNotifications"
               class="checkbox-input">
             <span class="checkbox-custom"></span>
-            <span class="checkbox-label">Push Notifications</span>
+            <span class="checkbox-label">Browser Notifications</span>
           </label>
 
           <label class="checkbox-wrapper">
@@ -251,5 +248,65 @@
         </div>
       </div>
     </section>
+      <!-- Security Section -->
+    <section class="profile-section">
+      <h2 class="section-title">Security</h2>
+      <form class="password-form" (ngSubmit)="changePassword()" novalidate>
+        <input type="text" name="username" autocomplete="username" [value]="email()" class="sr-only" tabindex="-1" aria-hidden="true">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="currentPassword" class="form-label">Current Password</label>
+            <input type="password" id="currentPassword" class="form-input" [(ngModel)]="currentPassword" name="currentPassword" autocomplete="current-password" maxlength="128">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="newPassword" class="form-label">New Password</label>
+            <input type="password" id="newPassword" class="form-input" [(ngModel)]="newPassword" name="newPassword" autocomplete="new-password" maxlength="128" aria-describedby="new-pw-strength">
+            <div class="strength" id="new-pw-strength" [attr.data-score]="passwordStrength().score" aria-live="polite">
+              <div class="strength-track">
+                @for (i of segments; track i) { <span class="strength-seg" [class.on]="i < litSegments()"></span> }
+              </div>
+              @if (newPassword()) { <div class="strength-label">Strength: {{ passwordStrength().label }}</div> }
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="confirmNewPassword" class="form-label">Confirm New Password</label>
+            <input type="password" id="confirmNewPassword" class="form-input" [(ngModel)]="confirmNewPassword" name="confirmNewPassword" autocomplete="new-password" maxlength="128">
+          </div>
+        </div>
+        @if (passwordError()) { <p class="inline-error" role="alert" animate.enter="tf-enter">{{ passwordError() }}</p> }
+        <div class="form-actions">
+          <button type="submit" class="save-btn" [disabled]="isSaving() || !currentPassword() || !newPassword()">🔑 Change Password</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Danger Zone -->
+    <section class="profile-section danger-zone">
+      <h2 class="section-title">Danger Zone</h2>
+      <p class="danger-text">Permanently delete your account and every task in it from this browser. This cannot be undone. Export your tasks from the dashboard first if you want a copy.</p>
+      <button type="button" class="danger-btn" (click)="openDeleteDialog()">🗑️ Delete Account</button>
+    </section>
   </div>
 </div>
+
+@if (showDeleteDialog()) {
+  <div class="tf-modal-backdrop" animate.leave="tf-leave" (click)="showDeleteDialog.set(false)">
+    <div class="tf-modal small" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" (click)="$event.stopPropagation()">
+      <form class="tf-dialog" (ngSubmit)="confirmDelete()" novalidate>
+        <h3 id="delete-title">Delete account?</h3>
+        <p>All of your tasks will be removed. Enter your password and type <strong>DELETE</strong> to confirm.</p>
+        <label class="sr-only" for="deletePassword">Password</label>
+        <input type="password" id="deletePassword" name="deletePassword" placeholder="Password" autocomplete="current-password" [(ngModel)]="deletePassword" maxlength="128">
+        <label class="sr-only" for="deleteConfirm">Type DELETE</label>
+        <input type="text" id="deleteConfirm" name="deleteConfirm" placeholder="Type DELETE" [(ngModel)]="deleteConfirmText" class="mt-2" autocomplete="off">
+        @if (deleteError()) { <p class="error-text" role="alert">{{ deleteError() }}</p> }
+        <div class="actions">
+          <button type="button" class="btn-ghost" (click)="showDeleteDialog.set(false)">Cancel</button>
+          <button type="submit" class="btn-danger" [disabled]="isSaving() || deleteConfirmText() !== 'DELETE' || !deletePassword()">Delete forever</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

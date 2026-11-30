@@ -168,3 +168,10 @@
     font-size: 0.8rem;
   }
 }
+
+/* ---- Added: staggered entrance + animated progress ---- */
+.stat-card { animation: tf-fade-up var(--dur-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.stat-card:hover .stat-icon { animation: tf-pop 0.4s var(--ease-spring); }
+.stat-value { font-variant-numeric: tabular-nums; }
+.progress-fill { transition: width var(--dur-slow) var(--ease-out), background-color var(--dur-slow) ease; }
+.overdue-tasks.has-overdue .stat-icon { animation: tf-pop 1.2s var(--ease-spring) infinite; }

@@ -1,41 +1,33 @@
-import { Component, signal, inject } from '@angular/core';
-import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
-import { CommonModule } from '@angular/common';
+import { Component, effect, inject } from '@angular/core';
+import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from './services/auth.service';
+import { ToastService } from './services/toast.service';
+import { ReminderService } from './services/reminder.service';
+import { SpeechService } from './services/speech.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [
-    CommonModule,
-    RouterOutlet, 
-    RouterLink, 
-    RouterLinkActive
-  ],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App {
   protected authService = inject(AuthService);
-  private router = inject(Router);
+  protected toastService = inject(ToastService);
+  // Injected so reminders start as soon as the app boots.
+  private reminders = inject(ReminderService);
+  private speech = inject(SpeechService);
 
-  protected readonly title = signal('Task Management Tool');
-
-  // Navigation methods
-  protected onLoginClick(): void {
-    this.router.navigate(['/login']);
-  }
-
-  protected onRegisterClick(): void {
-    this.router.navigate(['/register']);
-  }
-
-  protected onProfileClick(): void {
-    this.router.navigate(['/profile']);
-  }
-
-  protected onDashboardClick(): void {
-    this.router.navigate(['/dashboard']);
+  constructor() {
+    // Surface microphone / recognition problems from any voice field as a toast.
+    effect(() => {
+      const message = this.speech.error();
+      if (message) {
+        this.toastService.show(message, 'warning', { duration: 6000 });
+        this.speech.error.set(null);
+      }
+    });
   }
 
   protected onLogout(): void {

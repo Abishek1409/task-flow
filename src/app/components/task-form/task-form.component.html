@@ -1,171 +1,160 @@
-<div class="task-form-container">
+<div class="task-form-container" [class.tf-shake]="shake()">
   <div class="form-header">
-    <h3 class="form-title">Add New Task</h3>
-    <p class="form-subtitle">Create a new task to organize your work</p>
+    <h3 class="form-title" id="task-form-title">{{ isEdit ? 'Edit Task' : 'Add New Task' }}</h3>
+    <p class="form-subtitle">
+      {{ isEdit ? 'Update the details below' : 'Create a new task to organize your work' }}
+      · 🎤 tap the mic to speak · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to save, <kbd>Esc</kbd> to close
+    </p>
   </div>
 
-  <!-- Validation Errors -->
-  <div class="validation-errors" *ngIf="showValidationErrors() && validationErrors.length > 0">
-    <div class="error-icon">⚠️</div>
-    <div class="error-content">
-      <h4 class="error-title">Please fix the following errors:</h4>
-      <ul class="error-list">
-        <li *ngFor="let error of validationErrors">{{ error }}</li>
-      </ul>
+  @if (showValidationErrors() && validationErrors.length > 0) {
+    <div class="validation-errors" role="alert" animate.enter="tf-enter" animate.leave="tf-leave">
+      <div class="error-icon">⚠️</div>
+      <div class="error-content">
+        <h4 class="error-title">Please fix the following errors:</h4>
+        <ul class="error-list">
+          @for (error of validationErrors; track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </div>
     </div>
-  </div>
+  }
 
-  <form (ngSubmit)="onSubmit()" class="task-form">
-    <!-- Title and Priority Row -->
+  <form (ngSubmit)="onSubmit()" (keydown.control.enter)="onSubmit()" (keydown.meta.enter)="onSubmit()" class="task-form" novalidate>
     <div class="form-row">
       <div class="form-group title-group">
         <label for="title" class="form-label required">Task Title</label>
-        <input 
-          type="text" 
-          id="title"
-          class="form-input"
+        <div class="voice-field">
+        <input #titleInput type="text" id="title" class="form-input"
           [class.error]="showValidationErrors() && !title().trim()"
-          [(ngModel)]="title"
-          name="title"
-          placeholder="Enter task title"
-          maxlength="100">
-        <div class="char-count">{{ title().length }}/100</div>
+          [(ngModel)]="title" name="title" placeholder="Enter task title"
+          [maxlength]="limits.title" autocomplete="off" required>
+        <app-voice-input label="task title" (transcript)="appendSpeech('title', $event)" />
+      </div>
+        <div class="char-count" [class.near-limit]="title().length > limits.title * 0.9">{{ title().length }}/{{ limits.title }}</div>
       </div>
 
       <div class="form-group priority-group">
         <label for="priority" class="form-label">Priority</label>
-        <select 
-          id="priority"
-          class="form-select"
-          [(ngModel)]="priority"
-          name="priority">
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
+        <select id="priority" class="form-select" [(ngModel)]="priority" name="priority">
+          <option value="low">🟢 Low</option>
+          <option value="medium">🟡 Medium</option>
+          <option value="high">🔴 High</option>
+        </select>
+      </div>
+
+      <div class="form-group priority-group">
+        <label for="status" class="form-label">Status</label>
+        <select id="status" class="form-select" [(ngModel)]="status" name="status">
+          <option value="pending">Pending</option>
+          <option value="in-progress">In Progress</option>
+          <option value="completed">Completed</option>
         </select>
       </div>
     </div>
 
-    <!-- Description -->
     <div class="form-group">
       <label for="description" class="form-label">Description</label>
-      <textarea 
-        id="description"
-        class="form-textarea"
-        [(ngModel)]="description"
-        name="description"
-        placeholder="Describe your task (optional)"
-        rows="3"
-        maxlength="500"></textarea>
-      <div class="char-count">{{ description().length }}/500</div>
+      <div class="voice-field">
+        <textarea id="description" class="form-textarea" [(ngModel)]="description" name="description"
+        placeholder="Describe your task (optional)" rows="3" [maxlength]="limits.description"></textarea>
+        <app-voice-input label="description" (transcript)="appendSpeech('description', $event)" />
+      </div>
+      <div class="char-count" [class.near-limit]="description().length > limits.description * 0.9">{{ description().length }}/{{ limits.description }}</div>
     </div>
 
-    <!-- Category and Due Date Row -->
     <div class="form-row">
       <div class="form-group">
         <label for="category" class="form-label required">Category</label>
-        <input 
-          type="text" 
-          id="category"
-          class="form-input"
+        <input type="text" id="category" class="form-input"
           [class.error]="showValidationErrors() && !category().trim()"
-          [(ngModel)]="category"
-          name="category"
-          placeholder="e.g., Work, Personal, Shopping"
-          maxlength="50">
+          [(ngModel)]="category" name="category" list="category-suggestions"
+          placeholder="e.g., Work, Personal, Shopping" [maxlength]="limits.category" autocomplete="off">
+        <datalist id="category-suggestions">
+          @for (c of taskCategories(); track c) { <option [value]="c"></option> }
+        </datalist>
       </div>
 
       <div class="form-group">
         <label for="dueDate" class="form-label">Due Date</label>
-        <input 
-          type="date" 
-          id="dueDate"
-          class="form-input"
-          [(ngModel)]="dueDate"
-          name="dueDate"
-          [min]="getTodayDate()">
+        <input type="date" id="dueDate" class="form-input" [ngModel]="dueDate()" (ngModelChange)="onDueDateChange($event)"
+          name="dueDate" [min]="getTodayDate()">
       </div>
     </div>
 
-    <!-- Reminder Time and Estimated Time Row -->
     <div class="form-row">
       <div class="form-group">
         <label for="reminderTime" class="form-label">Reminder Time</label>
-        <input 
-          type="time" 
-          id="reminderTime"
-          class="form-input"
+        <input type="time" id="reminderTime" class="form-input"
           [value]="getTimeInputValue(reminderTime())"
           (change)="onTimeChange($any($event.target).value)"
-          name="reminderTime"
-          [disabled]="!dueDate()">
-        <small class="form-help" *ngIf="!dueDate()">Set a due date first</small>
+          name="reminderTime" [disabled]="!dueDate()">
+        @if (!dueDate()) { <small class="form-help">Set a due date first</small> }
       </div>
 
       <div class="form-group">
         <label for="estimatedTime" class="form-label">Estimated Time (minutes)</label>
-        <input 
-          type="number" 
-          id="estimatedTime"
-          class="form-input"
-          [(ngModel)]="estimatedTime"
-          name="estimatedTime"
-          min="0"
-          step="15"
-          placeholder="0">
+        <input type="number" id="estimatedTime" class="form-input" [(ngModel)]="estimatedTime"
+          name="estimatedTime" min="0" [max]="limits.maxEstimatedMinutes" step="15" placeholder="0">
       </div>
     </div>
 
-    <!-- Tags and Notes Row -->
     <div class="form-row">
       <div class="form-group">
         <label for="tags" class="form-label">Tags</label>
-        <input 
-          type="text" 
-          id="tags"
-          class="form-input"
-          [(ngModel)]="tags"
-          name="tags"
-          placeholder="tag1, tag2, tag3 (comma separated)"
-          maxlength="200">
-        <small class="form-help">Separate tags with commas</small>
+        <input type="text" id="tags" class="form-input" [(ngModel)]="tags" name="tags"
+          placeholder="tag1, tag2, tag3 (comma separated)" maxlength="200" autocomplete="off">
+        <small class="form-help">Separate tags with commas (max {{ limits.maxTags }})</small>
       </div>
 
       <div class="form-group">
         <label for="notes" class="form-label">Additional Notes</label>
-        <textarea 
-          id="notes"
-          class="form-textarea"
-          [(ngModel)]="notes"
-          name="notes"
-          placeholder="Any additional notes (optional)"
-          rows="2"
-          maxlength="300"></textarea>
-        <div class="char-count">{{ notes().length }}/300</div>
+        <div class="voice-field">
+        <textarea id="notes" class="form-textarea" [(ngModel)]="notes" name="notes"
+          placeholder="Any additional notes (optional)" rows="2" [maxlength]="limits.notes"></textarea>
+        <app-voice-input label="notes" (transcript)="appendSpeech('notes', $event)" />
+      </div>
+        <div class="char-count">{{ notes().length }}/{{ limits.notes }}</div>
       </div>
     </div>
 
-    <!-- Form Actions -->
+    <!-- Subtasks / checklist -->
+    <div class="form-group">
+      <label for="newSubtask" class="form-label">Checklist ({{ subtasks().length }}/{{ limits.maxSubtasks }})</label>
+      <ul class="subtask-list">
+        @for (st of subtasks(); track st.id) {
+          <li class="subtask-item" animate.enter="tf-enter" animate.leave="tf-leave">
+            <label>
+              <input type="checkbox" [checked]="st.done" (change)="toggleSubtask(st.id)">
+              <span [class.done]="st.done">{{ st.title }}</span>
+            </label>
+            <button type="button" class="subtask-remove" (click)="removeSubtask(st.id)" [attr.aria-label]="'Remove ' + st.title">✕</button>
+          </li>
+        }
+      </ul>
+      <div class="subtask-add">
+        <input type="text" id="newSubtask" class="form-input" [(ngModel)]="newSubtask" name="newSubtask"
+          placeholder="Add a checklist item and press Enter" [maxlength]="limits.subtask"
+          (keydown)="onSubtaskKey($event)" [disabled]="subtasks().length >= limits.maxSubtasks" autocomplete="off">
+        <app-voice-input label="checklist item" (transcript)="addSpokenSubtask($event)" />
+        <button type="button" class="btn btn-secondary" (click)="addSubtask()" [disabled]="!newSubtask().trim()">Add</button>
+      </div>
+    </div>
+
+    <label class="pin-toggle">
+      <input type="checkbox" [(ngModel)]="pinned" name="pinned">
+      <span>📌 Pin this task to the top</span>
+    </label>
+
     <div class="form-actions">
-      <button 
-        type="button" 
-        class="btn btn-secondary"
-        (click)="onCancel()"
-        [disabled]="isSubmitting()">
-        Cancel
-      </button>
-      <button 
-        type="submit" 
-        class="btn btn-primary"
-        [disabled]="!isValid || isSubmitting()">
-        <span class="btn-content" *ngIf="!isSubmitting()">
-          <span class="btn-icon">✓</span>
-          Create Task
-        </span>
-        <span class="btn-content" *ngIf="isSubmitting()">
-          <span class="btn-spinner">⟳</span>
-          Creating...
-        </span>
+      <button type="button" class="btn btn-secondary" (click)="onCancel()" [disabled]="isSubmitting()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="isSubmitting()">
+        @if (!isSubmitting()) {
+          <span class="btn-content"><span class="btn-icon">✓</span>{{ isEdit ? 'Save Changes' : 'Create Task' }}</span>
+        } @else {
+          <span class="btn-content"><span class="btn-spinner">⟳</span>Saving...</span>
+        }
       </button>
     </div>
   </form>

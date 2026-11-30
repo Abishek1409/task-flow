@@ -282,3 +282,25 @@
     gap: 16px;
   }
 }
+
+/* ---- Added: status row, checklist, pin ---- */
+.char-count { transition: color var(--dur) ease; }
+.char-count.near-limit { color: #ef4444; font-weight: 600; }
+.form-input, .form-select, .form-textarea { transition: border-color var(--dur-fast) ease, box-shadow var(--dur) var(--ease-out); }
+.form-input:focus, .form-select:focus, .form-textarea:focus { box-shadow: 0 0 0 4px rgba(255, 107, 0, 0.18); border-color: #ff6b00; }
+.subtask-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.subtask-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: #f8fafc; color: #1e293b; }
+.subtask-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.subtask-item .done { text-decoration: line-through; color: #94a3b8; transition: color var(--dur) ease; }
+.subtask-remove { background: transparent; color: #94a3b8; padding: 2px 8px; }
+.subtask-remove:hover { background: #fee2e2; color: #ef4444; }
+.subtask-add { display: flex; gap: 8px; }
+.subtask-add .form-input { flex: 1; }
+.pin-toggle { display: flex; align-items: center; gap: 8px; color: #334155; margin: 4px 0 16px; cursor: pointer; user-select: none; }
+.btn-primary:not(:disabled):active { transform: scale(0.97); }
+
+/* ---- Voice dictation ---- */
+.voice-field { display: flex; gap: 8px; align-items: flex-start; }
+.voice-field > .form-input, .voice-field > .form-textarea { flex: 1; min-width: 0; }
+.voice-field app-voice-input { margin-top: 6px; }
+.subtask-add { align-items: center; }

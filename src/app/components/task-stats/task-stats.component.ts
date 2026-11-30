@@ -1,16 +1,16 @@
 import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { TaskStats } from '../../models/task.model';
+import { CountUpDirective } from '../../directives/count-up.directive';
 
 @Component({
   selector: 'app-task-stats',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CountUpDirective],
   templateUrl: './task-stats.component.html',
   styleUrl: './task-stats.component.css'
 })
 export class TaskStatsComponent {
-  @Input() stats!: TaskStats;
+  @Input({ required: true }) stats!: TaskStats;
 
   getCompletionColor(rate: number): string {
     if (rate >= 80) return '#10b981';

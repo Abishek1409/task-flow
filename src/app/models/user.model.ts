@@ -4,8 +4,6 @@ export interface User {
   username: string;
   firstName: string;
   lastName: string;
-  password?: string; // Only used during registration/login, not stored in auth state
-  token?: string; // JWT or session token
   avatar?: string;
   createdAt: Date;
   lastLoginAt: Date;
@@ -87,4 +85,28 @@ export interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+}
+
+
+/**
+ * Shape of a user record at rest in localStorage. Credentials and session data live only here,
+ * never on the in-memory `User` exposed to components.
+ */
+export interface StoredUser extends User {
+  passwordHash?: string;
+  passwordSalt?: string;
+  passwordIterations?: number;
+  /** Legacy base64 "hash" from older versions; migrated to PBKDF2 on next successful login. */
+  password?: string;
+  sessionTokenHash?: string;
+  sessionExpiresAt?: string;
+  isDemo?: boolean;
+}
+
+export interface ProfileUpdate {
+  firstName?: string;
+  lastName?: string;
+  username?: string;
+  email?: string;
+  avatar?: string;
 }

@@ -1,22 +1,22 @@
-import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { SecurityService } from '../../services/security.service';
 import { RegisterData } from '../../models/user.model';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
 export class RegisterComponent {
   private authService = inject(AuthService);
+  private security = inject(SecurityService);
   private router = inject(Router);
 
-  // Form data
   protected email = signal('');
   protected username = signal('');
   protected firstName = signal('');
@@ -24,78 +24,61 @@ export class RegisterComponent {
   protected password = signal('');
   protected confirmPassword = signal('');
 
-  // Form state
   protected isSubmitting = signal(false);
   protected showValidationErrors = signal(false);
   protected showPassword = signal(false);
-  protected serverError = signal<string | null>(null);
   protected showConfirmPassword = signal(false);
+  protected serverError = signal<string | null>(null);
+  protected shake = signal(false);
 
-  // Email validation
+  /** Live password strength for the animated meter. */
+  protected strength = computed(() => this.security.passwordStrength(this.password()));
+  /** Number of meter segments lit (at least one once the user starts typing). */
+  protected litSegments = computed(() => (this.password() ? Math.max(1, this.strength().score) : 0));
+  protected readonly segments = [0, 1, 2, 3];
+
   protected isValidEmail(email: string): boolean {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
+    return this.security.isValidEmail(email.trim().toLowerCase());
   }
 
-  // Computed properties
   protected get isValid(): boolean {
-    return this.email().trim().length > 0 && 
-           this.username().trim().length > 0 && 
-           this.firstName().trim().length > 0 && 
-           this.lastName().trim().length > 0 && 
-           this.password().length >= 6 && 
-           this.password() === this.confirmPassword();
+    return this.validationErrors.length === 0;
   }
 
   protected get validationErrors(): string[] {
     const errors: string[] = [];
-    
-    if (!this.email().trim()) {
-      errors.push('Email is required');
-    } else if (!this.isValidEmail(this.email())) {
-      errors.push('Please enter a valid email address');
+    if (!this.email().trim()) errors.push('Email is required');
+    else if (!this.isValidEmail(this.email())) errors.push('Please enter a valid email address');
+
+    const username = this.username().trim();
+    if (!username) errors.push('Username is required');
+    else if (!/^[\p{L}\p{N}_.-]{3,30}$/u.test(username)) {
+      errors.push('Username must be 3–30 letters, numbers, dots, dashes or underscores');
     }
-    
-    if (!this.username().trim()) {
-      errors.push('Username is required');
-    } else if (this.username().trim().length < 3) {
-      errors.push('Username must be at least 3 characters long');
-    }
-    
-    if (!this.firstName().trim()) {
-      errors.push('First name is required');
-    }
-    
-    if (!this.lastName().trim()) {
-      errors.push('Last name is required');
-    }
-    
-    if (!this.password()) {
-      errors.push('Password is required');
-    } else if (this.password().length < 6) {
-      errors.push('Password must be at least 6 characters long');
-    }
-    
-    if (!this.confirmPassword()) {
-      errors.push('Please confirm your password');
-    } else if (this.password() !== this.confirmPassword()) {
-      errors.push('Passwords do not match');
-    }
-    
+
+    if (!this.firstName().trim()) errors.push('First name is required');
+    if (!this.lastName().trim()) errors.push('Last name is required');
+
+    if (!this.password()) errors.push('Password is required');
+    else if (this.strength().score < 3) errors.push(`Password is too weak: ${this.strength().issues.join(', ').toLowerCase()}`);
+    else if (this.password().length > 128) errors.push('Password must be at most 128 characters');
+
+    if (!this.confirmPassword()) errors.push('Please confirm your password');
+    else if (this.password() !== this.confirmPassword()) errors.push('Passwords do not match');
     return errors;
   }
 
-  // Form submission
   async onSubmit(): Promise<void> {
     if (!this.isValid) {
       this.showValidationErrors.set(true);
+      this.triggerShake();
       return;
     }
-
     this.isSubmitting.set(true);
     this.showValidationErrors.set(false);
+    this.serverError.set(null);
 
-    const registerData: RegisterData = {
+    const data: RegisterData = {
       email: this.email().trim(),
       username: this.username().trim(),
       firstName: this.firstName().trim(),
@@ -103,25 +86,19 @@ export class RegisterComponent {
       password: this.password(),
       confirmPassword: this.confirmPassword()
     };
-
-    try {
-      const success = await this.authService.register(registerData);
-      if (success) {
-        this.router.navigate(['/dashboard']);
-      }
-    } catch (error) {
-      console.error('Registration error:', error);
-    } finally {
-      this.isSubmitting.set(false);
+    const success = await this.authService.register(data);
+    if (!success) {
+      // Previously registration errors (e.g. duplicate email) were swallowed silently.
+      this.serverError.set(this.authService.error() ?? 'Registration failed.');
+      this.triggerShake();
     }
+    this.isSubmitting.set(false);
   }
 
-  // Navigation
   onLoginClick(): void {
     this.router.navigate(['/login']);
   }
 
-  // Toggle password visibility
   togglePasswordVisibility(): void {
     this.showPassword.update(show => !show);
   }
@@ -130,14 +107,8 @@ export class RegisterComponent {
     this.showConfirmPassword.update(show => !show);
   }
 
-  // Demo registration (for development)
-  onDemoRegister(): void {
-    this.email.set('demo@example.com');
-    this.username.set('demo_user');
-    this.firstName.set('Demo');
-    this.lastName.set('User');
-    this.password.set('password123');
-    this.confirmPassword.set('password123');
-    this.onSubmit();
+  private triggerShake(): void {
+    this.shake.set(false);
+    setTimeout(() => this.shake.set(true));
   }
 }

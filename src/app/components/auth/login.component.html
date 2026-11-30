@@ -1,5 +1,5 @@
 <div class="login-container">
-  <div class="login-card">
+  <div class="login-card" [class.tf-shake]="shake()">
     <!-- Header -->
     <div class="login-header">
       <div class="logo">
@@ -10,24 +10,28 @@
     </div>
 
     <!-- Error Display -->
-    <div class="error-message" *ngIf="serverError()">
-      <div class="error-icon">⚠️</div>
-      <div class="error-text">{{ serverError() }}</div>
-    </div>
+    @if (serverError()) {
+      <div class="error-message" role="alert" animate.enter="tf-enter" animate.leave="tf-leave">
+        <div class="error-icon">⚠️</div>
+        <div class="error-text">{{ serverError() }}</div>
+      </div>
+    }
 
     <!-- Validation Errors -->
-    <div class="validation-errors" *ngIf="showValidationErrors() && validationErrors.length > 0">
-      <div class="error-icon">⚠️</div>
-      <div class="error-content">
-        <h4 class="error-title">Please fix the following errors:</h4>
-        <ul class="error-list">
-          <li *ngFor="let error of validationErrors">{{ error }}</li>
-        </ul>
+    @if (showValidationErrors() && validationErrors.length > 0) {
+      <div class="validation-errors" role="alert" animate.enter="tf-enter" animate.leave="tf-leave">
+        <div class="error-icon">⚠️</div>
+        <div class="error-content">
+          <h4 class="error-title">Please fix the following errors:</h4>
+          <ul class="error-list">
+            @for (error of validationErrors; track error) { <li>{{ error }}</li> }
+          </ul>
+        </div>
       </div>
-    </div>
+    }
 
     <!-- Login Form -->
-    <form (ngSubmit)="onSubmit()" class="login-form">
+    <form (ngSubmit)="onSubmit()" class="login-form" novalidate>
       <!-- Email Field -->
       <div class="form-group">
         <label for="email" class="form-label">Email Address</label>
@@ -41,7 +45,8 @@
             [(ngModel)]="email"
             name="email"
             placeholder="Enter your email"
-            autocomplete="email"
+            autocomplete="username"
+            maxlength="254"
             required>
         </div>
       </div>
@@ -55,7 +60,9 @@
             [type]="showPassword() ? 'text' : 'password'"
             id="password"
             class="form-input"
-            [class.error]="showValidationErrors() && !password().trim()"
+            [class.error]="showValidationErrors() && !password()"
+            (keyup)="onPasswordKey($event)"
+            maxlength="128"
             [(ngModel)]="password"
             name="password"
             placeholder="Enter your password"
@@ -71,6 +78,10 @@
         </div>
       </div>
 
+      @if (capsLock()) {
+        <p class="caps-warning" role="status" animate.enter="tf-enter" animate.leave="tf-leave">⇪ Caps Lock is on</p>
+      }
+
       <!-- Remember Me & Forgot Password -->
       <div class="form-options">
         <label class="checkbox-wrapper">
@@ -80,7 +91,7 @@
             name="rememberMe"
             class="checkbox-input">
           <span class="checkbox-custom"></span>
-          <span class="checkbox-label">Remember me</span>
+          <span class="checkbox-label">Remember me for 7 days</span>
         </label>
         
         <button 
@@ -95,15 +106,12 @@
       <button 
         type="submit" 
         class="login-btn"
-        [disabled]="!isValid || isSubmitting()">
-        <span class="btn-content" *ngIf="!isSubmitting()">
-          <span class="btn-icon">🚀</span>
-          Sign In
-        </span>
-        <span class="btn-content" *ngIf="isSubmitting()">
-          <span class="btn-spinner">⟳</span>
-          Signing In...
-        </span>
+        [disabled]="isSubmitting()">
+        @if (!isSubmitting()) {
+          <span class="btn-content"><span class="btn-icon">🚀</span>Sign In</span>
+        } @else {
+          <span class="btn-content"><span class="btn-spinner">⟳</span>Signing In...</span>
+        }
       </button>
 
       <!-- Demo Login Button -->

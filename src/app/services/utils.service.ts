@@ -89,8 +89,9 @@ export class UtilsService {
     return date.toLocaleDateString();
   }
 
+  /** Cryptographically random id (was Math.random based and guessable). */
   generateId(): string {
-    return Date.now().toString(36) + Math.random().toString(36).substr(2);
+    return crypto.randomUUID();
   }
 
   debounce<T extends (...args: any[]) => any>(

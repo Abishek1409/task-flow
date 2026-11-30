@@ -381,3 +381,7 @@
     font-size: 1rem;
   }
 }
+
+/* ---- Added ---- */
+.register-card { animation: tf-modal-in var(--dur-slow) var(--ease-spring) both; }
+.register-btn:not(:disabled):active { transform: scale(0.98); }

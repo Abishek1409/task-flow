@@ -531,3 +531,17 @@
     font-size: 2rem;
   }
 }
+
+/* ---- Added ---- */
+.profile-section { animation: tf-fade-up var(--dur-slow) var(--ease-out) both; }
+.profile-section:nth-child(2) { animation-delay: 60ms; }
+.profile-section:nth-child(3) { animation-delay: 120ms; }
+.profile-section:nth-child(4) { animation-delay: 180ms; }
+.profile-section:nth-child(5) { animation-delay: 240ms; }
+.inline-error { color: var(--error); margin: 8px 0; }
+.danger-zone { border: 1px solid rgba(255, 82, 82, 0.4); }
+.danger-text { color: var(--text-secondary); margin: 8px 0 16px; }
+.danger-btn { background: transparent; border: 1px solid var(--error); color: var(--error); border-radius: 10px; padding: 10px 16px; transition: background var(--dur-fast) ease, color var(--dur-fast) ease; }
+.danger-btn:hover { background: var(--error); color: #fff; }
+.user-avatar { transition: transform var(--dur) var(--ease-spring); }
+.avatar-wrapper:hover .user-avatar { transform: scale(1.06) rotate(-3deg); }

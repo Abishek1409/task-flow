@@ -1,5 +1,5 @@
 <div class="register-container">
-  <div class="register-card">
+  <div class="register-card" [class.tf-shake]="shake()">
     <!-- Header -->
     <div class="register-header">
       <div class="logo">
@@ -10,24 +10,28 @@
     </div>
 
     <!-- Error Display -->
-    <div class="error-message" *ngIf="serverError()">
-      <div class="error-icon">⚠️</div>
-      <div class="error-text">{{ serverError() }}</div>
-    </div>
+    @if (serverError()) {
+      <div class="error-message" role="alert" animate.enter="tf-enter" animate.leave="tf-leave">
+        <div class="error-icon">⚠️</div>
+        <div class="error-text">{{ serverError() }}</div>
+      </div>
+    }
 
     <!-- Validation Errors -->
-    <div class="validation-errors" *ngIf="showValidationErrors() && validationErrors.length > 0">
-      <div class="error-icon">⚠️</div>
-      <div class="error-content">
-        <h4 class="error-title">Please fix the following errors:</h4>
-        <ul class="error-list">
-          <li *ngFor="let error of validationErrors">{{ error }}</li>
-        </ul>
+    @if (showValidationErrors() && validationErrors.length > 0) {
+      <div class="validation-errors" role="alert" animate.enter="tf-enter" animate.leave="tf-leave">
+        <div class="error-icon">⚠️</div>
+        <div class="error-content">
+          <h4 class="error-title">Please fix the following errors:</h4>
+          <ul class="error-list">
+            @for (error of validationErrors; track error) { <li>{{ error }}</li> }
+          </ul>
+        </div>
       </div>
-    </div>
+    }
 
     <!-- Registration Form -->
-    <form (ngSubmit)="onSubmit()" class="register-form">
+    <form (ngSubmit)="onSubmit()" class="register-form" novalidate>
       <!-- Name Fields Row -->
       <div class="form-row">
         <div class="form-group">
@@ -84,6 +88,7 @@
               name="email"
               placeholder="Enter your email"
               autocomplete="email"
+              maxlength="254"
               required>
           </div>
         </div>
@@ -96,12 +101,13 @@
               type="text" 
               id="username"
               class="form-input"
-              [class.error]="showValidationErrors() && (!username() || !username().trim() || username().trim().length < 3)"
+              [class.error]="showValidationErrors() && username().trim().length < 3"
               [ngModel]="username()"
               (ngModelChange)="username.set($event)"
               name="username"
               placeholder="Choose a username"
               autocomplete="username"
+              maxlength="30"
               required>
           </div>
         </div>
@@ -117,7 +123,9 @@
               [type]="showPassword() ? 'text' : 'password'"
               id="password"
               class="form-input"
-              [class.error]="showValidationErrors() && (!password() || password().length < 6)"
+              [class.error]="showValidationErrors() && strength().score < 3"
+              maxlength="128"
+              aria-describedby="pw-strength"
               [ngModel]="password()"
               (ngModelChange)="password.set($event)"
               name="password"
@@ -132,7 +140,23 @@
               <span class="toggle-icon">{{ showPassword() ? '👁️' : '👁️‍🗨️' }}</span>
             </button>
           </div>
-          <small class="form-help">Must be at least 6 characters long</small>
+          <div class="strength" id="pw-strength" [attr.data-score]="strength().score" aria-live="polite">
+            <div class="strength-track">
+              @for (i of segments; track i) {
+                <span class="strength-seg" [class.on]="i < litSegments()"></span>
+              }
+            </div>
+            @if (password()) {
+              <div class="strength-label">Strength: {{ strength().label }}</div>
+              @if (strength().issues.length) {
+                <ul class="strength-issues">
+                  @for (issue of strength().issues; track issue) { <li>{{ issue }}</li> }
+                </ul>
+              }
+            } @else {
+              <small class="form-help">10+ characters with upper &amp; lower case, a number and a symbol</small>
+            }
+          </div>
         </div>
 
         <div class="form-group">
@@ -165,25 +189,12 @@
       <button 
         type="submit" 
         class="register-btn"
-        [disabled]="!isValid || isSubmitting()">
-        <span class="btn-content" *ngIf="!isSubmitting()">
-          <span class="btn-icon">🚀</span>
-          Create Account
-        </span>
-        <span class="btn-content" *ngIf="isSubmitting()">
-          <span class="btn-spinner">⟳</span>
-          Creating Account...
-        </span>
-      </button>
-
-      <!-- Demo Registration Button -->
-      <button 
-        type="button"
-        class="demo-register-btn"
-        (click)="onDemoRegister()"
         [disabled]="isSubmitting()">
-        <span class="btn-icon">🎯</span>
-        Try Demo Registration
+        @if (!isSubmitting()) {
+          <span class="btn-content"><span class="btn-icon">🚀</span>Create Account</span>
+        } @else {
+          <span class="btn-content"><span class="btn-spinner">⟳</span>Creating Account...</span>
+        }
       </button>
     </form>
 

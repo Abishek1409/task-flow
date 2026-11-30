@@ -230,3 +230,26 @@ body {
     justify-content: center;
   }
 }
+
+/* Skip link for keyboard users */
+.skip-link {
+  position: absolute; left: 8px; top: -48px; z-index: 3000;
+  background: var(--primary-color); color: #fff; padding: 8px 14px; border-radius: 8px;
+  transition: top var(--dur) var(--ease-out);
+}
+.skip-link:focus { top: 8px; }
+
+.nav-btn { text-decoration: none; position: relative; overflow: hidden; }
+.nav-btn::after {
+  content: ''; position: absolute; left: 16px; right: 16px; bottom: 6px; height: 2px;
+  background: var(--primary-color); transform: scaleX(0); transform-origin: left;
+  transition: transform var(--dur) var(--ease-out);
+}
+.nav-btn.active::after, .nav-btn:hover::after { transform: scaleX(1); }
+
+.brand-dot {
+  display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%;
+  background: var(--primary-color); box-shadow: 0 0 12px var(--primary-color);
+  vertical-align: middle;
+}
+.app-main:focus { outline: none; }
