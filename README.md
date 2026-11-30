@@ -174,6 +174,12 @@ See **[SECURITY.md](SECURITY.md)** for the full threat model. In short:
 - **Untrusted-data hygiene**: every stored or imported task is re-validated; prototype-pollution and Unicode-spoofing guards
 - **Change password** and **delete account** in the profile page
 
+## ▲ Deploying to Vercel
+
+`vercel.json` sets the build command, the output directory (`dist/taskmanagement/browser`), a rule
+that sends deep links like `/dashboard` to the app, and the same security headers as
+`public/_headers`. Pushing to `main` triggers a deploy.
+
 ## ☁️ Deploying to Cloudflare Pages
 
 1. Build command: `npm run build`, output directory: `dist/taskmanagement/browser`
