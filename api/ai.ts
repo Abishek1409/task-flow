@@ -14,7 +14,10 @@ import { store } from './_lib/store';
  * Without a key, chat and studio still work in a reduced "best matching passages" mode.
  */
 
-const MODEL = process.env['GROQ_CHAT_MODEL'] ?? 'llama-3.3-70b-versatile';
+// llama-3.3-70b-versatile was shut down by Groq on 16 Aug 2026; gpt-oss-120b is Groq's recommended replacement.
+const MODEL = process.env['GROQ_CHAT_MODEL'] ?? 'openai/gpt-oss-120b';
+/** gpt-oss models think before answering: keep that short and out of the reply. */
+const IS_REASONING = /gpt-oss/i.test(MODEL);
 const URL_CHAT = process.env['GROQ_CHAT_URL'] ?? 'https://api.groq.com/openai/v1/chat/completions';
 const CONTEXT_CHARS = 22_000;
 const MAX_QUESTION = 2_000;
@@ -227,7 +230,14 @@ async function complete(messages: ChatTurn[], maxTokens: number, temperature: nu
     res = await fetch(URL_CHAT, {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env['GROQ_API_KEY']}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, messages, max_tokens: maxTokens, temperature }),
+      body: JSON.stringify({
+        model: MODEL,
+        messages,
+        temperature,
+        // Reasoning models spend part of the budget thinking, so give them headroom.
+        max_completion_tokens: IS_REASONING ? maxTokens + 2048 : maxTokens,
+        ...(IS_REASONING ? { reasoning_effort: 'low', include_reasoning: false } : {})
+      }),
       signal: controller.signal
     });
   } catch {
@@ -237,7 +247,13 @@ async function complete(messages: ChatTurn[], maxTokens: number, temperature: nu
   }
   if (res.status === 429) throw new HttpError(429, 'The AI is busy right now. Try again in a moment.');
   if (!res.ok) {
-    console.error('AI request failed', res.status);
+    // Log Groq's own reason (bad key, retired model, quota) so it shows in Vercel logs. Never logs the key.
+    const detail = await res.text().catch(() => '');
+    console.error('AI request failed', res.status, MODEL, detail.slice(0, 500));
+    if (res.status === 401) throw new HttpError(502, 'The AI key was rejected. Check GROQ_API_KEY in Vercel, then redeploy.');
+    if (/model/i.test(detail) && (res.status === 400 || res.status === 404)) {
+      throw new HttpError(502, `The AI model "${MODEL}" is not available. Set GROQ_CHAT_MODEL in Vercel to a current Groq model.`);
+    }
     throw new HttpError(502, 'The AI could not answer. Try again.');
   }
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };

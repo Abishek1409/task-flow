@@ -223,7 +223,7 @@ Before the first deploy of this version, in the Vercel dashboard for the project
    This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
 2. For AI answers and accurate voice input: create a free API key at console.groq.com and add it under
    **Settings → Environment Variables** as `GROQ_API_KEY`. The same key powers Whisper voice input and
-   the notes AI (model `llama-3.3-70b-versatile`, change it with `GROQ_CHAT_MODEL`). Without a key,
+   the notes AI (model `openai/gpt-oss-120b`, change it with `GROQ_CHAT_MODEL`). Without a key,
    notebook chat still works in "passages mode" (it shows the best matching passages with citations),
    page writing help is switched off, and voice input falls back to the browser's live recognition.
 3. Redeploy (or push to `main`).
