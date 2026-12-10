@@ -1,8 +1,8 @@
-# Margin
+# TaskFlow
 
-Margin is an advanced notes app: pages you write like in Notion, and notebooks where AI answers only
-from the sources you give it, like Google NotebookLM. It grew out of the TaskFlow task manager, so tasks,
-voice input and the secure account system are all still here.
+TaskFlow is an advanced notes app: pages you write like in Notion, and notebooks where AI answers only
+from the sources you give it, like Google NotebookLM. It started as a task manager, so tasks, voice input
+and the secure account system are all still here.
 
 Same stack as before: Angular 20 (standalone components, signals), Vercel Functions in `api/`,
 Upstash Redis for storage and Groq for Whisper voice input and the language model.
@@ -33,7 +33,7 @@ Upstash Redis for storage and Groq for Whisper voice input and the language mode
 - **Save to page**: keep any answer or studio result as a normal page
 - Retrieval runs on the server (BM25 ranking over source passages), so only the most relevant passages are sent to the model
 
-### ✅ Tasks (from TaskFlow)
+### ✅ Tasks
 Everything below still works, now under **Tasks** in the sidebar.
 
 ### 🔐 Authentication System
@@ -278,7 +278,7 @@ For support and questions:
 | `GET/PUT /api/notes` | All pages and notebooks, with a revision number so two devices never overwrite each other |
 | `GET/POST/DELETE /api/sources` | Notebook source text, stored one key per source |
 | `GET/POST /api/ai` | Grounded chat, studio items and page writing help through Groq |
-| `/api/tasks`, `/api/auth/*`, `/api/transcribe` | Unchanged from TaskFlow |
+| `/api/tasks`, `/api/auth/*`, `/api/transcribe` | Unchanged from the task manager |
 
 Every write is re validated on the server (ids, block types, sizes, control characters), uses the same CSRF
 header check as before, and is rate limited per user. AI answers render through Angular templates only,

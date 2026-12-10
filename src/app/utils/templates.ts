@@ -72,7 +72,7 @@ export const TEMPLATES: Template[] = [
 ];
 
 export const WELCOME_BLOCKS = (): Block[] => [
-  block('p', 'Margin is two tools in one: pages you write like in Notion, and notebooks where AI answers only from the sources you give it, like NotebookLM.'),
+  block('p', 'TaskFlow is two tools in one: pages you write like in Notion, and notebooks where AI answers only from the sources you give it, like NotebookLM.'),
   block('h2', 'Writing pages'),
   block('bullet', 'Type / on an empty line to pick a block: headings, lists, to dos, quotes, callouts, code and dividers.'),
   block('bullet', 'Markdown shortcuts work too: # heading, - list, 1. numbered, [] to do, > quote, ``` code, --- divider.'),

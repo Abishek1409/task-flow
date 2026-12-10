@@ -98,7 +98,7 @@ export class PageEditorComponent {
   constructor() {
     effect(() => {
       const p = this.page();
-      this.titleService.setTitle(`${p ? p.title || 'Untitled' : 'Page'} · Margin`);
+      this.titleService.setTitle(`${p ? p.title || 'Untitled' : 'Page'} · TaskFlow`);
     });
     // Reset transient UI when switching pages.
     effect(() => {

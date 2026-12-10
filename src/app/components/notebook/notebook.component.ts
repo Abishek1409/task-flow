@@ -89,7 +89,7 @@ export class NotebookComponent implements OnDestroy {
     void this.ai.check();
     effect(() => {
       const nb = this.nb();
-      this.titleService.setTitle(`${nb ? nb.title || 'Untitled notebook' : 'Notebook'} · Margin`);
+      this.titleService.setTitle(`${nb ? nb.title || 'Untitled notebook' : 'Notebook'} · TaskFlow`);
     });
     effect(() => {
       // New, empty notebooks open on the sources panel with the add dialog ready.
