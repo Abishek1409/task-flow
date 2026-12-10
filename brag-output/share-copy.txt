@@ -1,0 +1,1 @@
+Sticky notes, seven tabs and a missed deadline, replaced by one dashboard. TaskFlow tracks priorities, due dates and overdue work, built with Angular 20 and Signals.

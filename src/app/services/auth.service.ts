@@ -5,6 +5,7 @@ import { AuthState, LoginCredentials, ProfileUpdate, RegisterData, StoredUser, U
 import { ApiError, ApiService } from './api.service';
 import { SecurityService } from './security.service';
 import { TaskService } from './task.service';
+import { NotesService } from './notes.service';
 import { ToastService } from './toast.service';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;     // non-remembered sessions sign out after 30 min idle
@@ -37,6 +38,7 @@ export class AuthService {
   private api = inject(ApiService);
   private security = inject(SecurityService);
   private taskService = inject(TaskService);
+  private notesService = inject(NotesService);
   private toast = inject(ToastService);
   private zone = inject(NgZone);
 
@@ -84,7 +86,7 @@ export class AuthService {
         user = migrated;
       }
       await this.startSession(user, !!credentials.rememberMe);
-      this.router.navigate(['/dashboard']);
+      this.router.navigate(['/home']);
       return true;
     } catch (error) {
       this.patchState({ error: this.message(error, 'Login failed. Please try again.') });
@@ -107,7 +109,7 @@ export class AuthService {
       });
       await this.startSession(user, false);
       this.toast.success(`Welcome to TaskFlow, ${user.firstName}! You can sign in from any device now.`);
-      this.router.navigate(['/dashboard']);
+      this.router.navigate(['/home']);
       return true;
     } catch (error) {
       this.patchState({ error: this.message(error, 'Registration failed.') });
@@ -125,7 +127,7 @@ export class AuthService {
       await this.startSession(user, false);
       await this.taskService.seedDemoTasks();
       this.toast.show('Demo account ready. It deletes itself after 24 hours.', 'info');
-      this.router.navigate(['/dashboard']);
+      this.router.navigate(['/home']);
     } catch (error) {
       this.toast.error(this.message(error, 'Could not start the demo.'));
     } finally {
@@ -134,7 +136,7 @@ export class AuthService {
   }
 
   async logout(): Promise<void> {
-    await this.taskService.flush();
+    await Promise.all([this.taskService.flush(), this.notesService.flush()]);
     try {
       await this.api.post('auth/logout');
     } catch {
@@ -216,7 +218,7 @@ export class AuthService {
     localStorage.setItem(REMEMBER_FLAG, remember ? '1' : '0');
     this.lastActivity = Date.now();
     this.publish(user);
-    await this.taskService.setCurrentUser(user.id);
+    await Promise.all([this.taskService.setCurrentUser(user.id), this.notesService.setCurrentUser(user.id)]);
   }
 
   private async restoreSession(): Promise<void> {
@@ -237,6 +239,7 @@ export class AuthService {
     this.userSubject.next(null);
     this.isDemo.set(false);
     this.taskService.setCurrentUser(null);
+    void this.notesService.setCurrentUser(null);
     localStorage.removeItem(REMEMBER_FLAG);
     if (message) this.toast.show(message, 'info');
     this.router.navigate(['/login']);
@@ -326,7 +329,7 @@ export class AuthService {
       }
       throw e;
     }
-    await this.taskService.setCurrentUser(user.id);
+    await Promise.all([this.taskService.setCurrentUser(user.id), this.notesService.setCurrentUser(user.id)]);
     await this.taskService.importLegacyTasks(local.id);
     localStorage.setItem(LEGACY_USERS, JSON.stringify(users.filter(u => u !== local)));
     this.toast.success('Your account was moved online. You can now sign in on your phone too.');

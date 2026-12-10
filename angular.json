@@ -26,7 +26,8 @@
             ],
             "styles": [
               "src/styles.css",
-              "src/animations.css"
+              "src/animations.css",
+              "src/notes.css"
             ]
           },
           "configurations": {

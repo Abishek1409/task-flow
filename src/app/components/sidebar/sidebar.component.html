@@ -1,0 +1,157 @@
+<aside class="sb" aria-label="Workspace">
+  <div class="sb-top">
+    <div class="sb-account-wrap">
+      <button type="button" class="sb-account" (click)="$event.stopPropagation(); accountOpen.set(!accountOpen()); menuFor.set(null)"
+        [attr.aria-expanded]="accountOpen()" aria-haspopup="menu">
+        @if (auth.user(); as user) {
+          <img class="sb-avatar" [src]="user.avatar" alt="">
+          <span class="sb-account-name">{{ user.firstName }}'s notes</span>
+        }
+        <app-icon name="chevron-down" [size]="16" />
+      </button>
+      @if (accountOpen()) {
+        <div class="menu sb-account-menu" role="menu" (click)="$event.stopPropagation()" animate.enter="menu-in">
+          @if (auth.user(); as user) { <div class="menu-label">{{ user.email }}</div> }
+          <button role="menuitem" class="menu-item" (click)="ui.cycleTheme(); accountOpen.set(false)">
+            <app-icon [name]="ui.isLight() ? 'moon' : 'sun'" [size]="16" />{{ ui.isLight() ? 'Dark theme' : 'Light theme' }}
+          </button>
+          <button role="menuitem" class="menu-item" (click)="ui.theme.set('system'); accountOpen.set(false)">
+            <app-icon name="settings" [size]="16" />Match system theme
+          </button>
+          <button role="menuitem" class="menu-item" (click)="go(['/profile']); accountOpen.set(false)">
+            <app-icon name="user" [size]="16" />Settings and voice
+          </button>
+          <div class="menu-sep"></div>
+          <button role="menuitem" class="menu-item" (click)="logout()"><app-icon name="logout" [size]="16" />Sign out</button>
+        </div>
+      }
+    </div>
+    <button type="button" class="sb-icon" (click)="ui.toggleSidebar()" aria-label="Hide sidebar" title="Hide sidebar (Ctrl \)">
+      <app-icon name="sidebar" [size]="18" />
+    </button>
+  </div>
+
+  <button type="button" class="sb-search" (click)="ui.paletteOpen.set(true); ui.drawerOpen.set(false)">
+    <app-icon name="search" [size]="16" /><span>Search</span><kbd>{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
+  </button>
+
+  <nav class="sb-nav" aria-label="Main">
+    <a class="sb-link" routerLink="/home" routerLinkActive="active" (click)="ui.drawerOpen.set(false)"><app-icon name="home" [size]="17" /><span>Home</span></a>
+    <a class="sb-link" routerLink="/tasks" routerLinkActive="active" (click)="ui.drawerOpen.set(false)"><app-icon name="check-square" [size]="17" /><span>Tasks</span></a>
+    <button type="button" class="sb-link" (click)="newPage()"><app-icon name="file-plus" [size]="17" /><span>New page</span></button>
+  </nav>
+
+  <div class="sb-scroll">
+    @if (notes.favorites().length) {
+      <section class="sb-section">
+        <h2 class="sb-heading">Favorites</h2>
+        @for (p of notes.favorites(); track p.id) {
+          <a class="sb-row" [routerLink]="['/p', p.id]" routerLinkActive="active" (click)="ui.drawerOpen.set(false)">
+            <span class="sb-row-icon"><app-icon [name]="p.icon" [size]="16" /></span>
+            <span class="sb-row-title">{{ title(p) }}</span>
+          </a>
+        }
+      </section>
+    }
+
+    <section class="sb-section">
+      <div class="sb-heading-row">
+        <h2 class="sb-heading">Notebooks</h2>
+        <button type="button" class="sb-mini" (click)="newNotebook()" aria-label="New notebook" title="New notebook"><app-icon name="plus" [size]="15" /></button>
+      </div>
+      @for (nb of notes.notebooks(); track nb.id) {
+        <a class="sb-row" [routerLink]="['/nb', nb.id]" routerLinkActive="active" (click)="ui.drawerOpen.set(false)">
+          <span class="sb-row-icon accent"><app-icon name="notebook" [size]="16" /></span>
+          <span class="sb-row-title">{{ nb.title || 'Untitled notebook' }}</span>
+          <span class="sb-count mono">{{ nb.sources.length }}</span>
+        </a>
+      } @empty {
+        <button type="button" class="sb-empty" (click)="newNotebook()">Create a notebook to chat with your sources</button>
+      }
+    </section>
+
+    <section class="sb-section" [class.drop-root]="dropTarget() === 'root'"
+      (dragover)="onDragOver($event, null)" (drop)="onDrop($event, null)">
+      <div class="sb-heading-row">
+        <h2 class="sb-heading">Pages</h2>
+        <div class="sb-heading-actions">
+          <div class="sb-rel">
+            <button type="button" class="sb-mini" (click)="$event.stopPropagation(); templatesOpen.set(!templatesOpen()); menuFor.set(null)"
+              aria-label="New page from template" title="Templates"><app-icon name="layers" [size]="15" /></button>
+            @if (templatesOpen()) {
+              <div class="menu sb-templates" role="menu" (click)="$event.stopPropagation()" animate.enter="menu-in">
+                <div class="menu-label">Start from a template</div>
+                @for (t of templates; track t.key) {
+                  <button role="menuitem" class="menu-item two" (click)="fromTemplate(t.key)">
+                    <app-icon [name]="t.icon" [size]="16" />
+                    <span><b>{{ t.label }}</b><small>{{ t.hint }}</small></span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+          <button type="button" class="sb-mini" (click)="newPage()" aria-label="New page" title="New page"><app-icon name="plus" [size]="15" /></button>
+        </div>
+      </div>
+      <ng-container *ngTemplateOutlet="treeTpl; context: { $implicit: roots(), depth: 0 }" />
+      @if (!roots().length) {
+        <button type="button" class="sb-empty" (click)="newPage()">No pages yet. Create one</button>
+      }
+    </section>
+  </div>
+
+  <div class="sb-bottom">
+    <button type="button" class="sb-link" (click)="ui.trashOpen.set(true); ui.drawerOpen.set(false)">
+      <app-icon name="trash" [size]="17" /><span>Trash</span>
+      @if (notes.trash().length) { <span class="sb-count mono">{{ notes.trash().length }}</span> }
+    </button>
+    @if (syncLabel()) {
+      <div class="sb-sync" [attr.data-state]="notes.syncState()" role="status">
+        <app-icon [name]="notes.syncState() === 'offline' ? 'cloud-off' : 'cloud'" [size]="15" />{{ syncLabel() }}
+      </div>
+    }
+  </div>
+</aside>
+
+<ng-template #treeTpl let-list let-depth="depth">
+  @for (p of list; track p.id) {
+    @let kids = notes.children(p.id);
+    @let open = ui.expanded().has(p.id);
+    <div class="sb-node" [class.dragging]="dragId() === p.id">
+      <div class="sb-row tree" [style.--depth]="depth" routerLinkActive="active" [routerLink]="['/p', p.id]"
+        [class.drop]="dropTarget() === p.id" draggable="true"
+        (dragstart)="onDragStart($event, p)" (dragend)="onDragEnd()"
+        (dragover)="$event.stopPropagation(); onDragOver($event, p.id)" (drop)="$event.stopPropagation(); onDrop($event, p.id)"
+        (click)="ui.drawerOpen.set(false)" role="link" tabindex="0" (keydown.enter)="go(['/p', p.id])">
+        <button type="button" class="sb-caret" [class.open]="open" [class.leaf]="!kids.length"
+          (click)="$event.stopPropagation(); $event.preventDefault(); ui.toggleExpanded(p.id)"
+          [attr.aria-label]="open ? 'Collapse' : 'Expand'" [attr.aria-expanded]="open">
+          <app-icon name="chevron-right" [size]="14" />
+        </button>
+        <span class="sb-row-icon"><app-icon [name]="p.icon" [size]="16" /></span>
+        <span class="sb-row-title">{{ title(p) }}</span>
+        <span class="sb-row-actions">
+          <button type="button" class="sb-mini" (click)="$event.stopPropagation(); $event.preventDefault(); toggleMenu(p.id, $event)"
+            aria-label="Page actions" aria-haspopup="menu"><app-icon name="more" [size]="15" /></button>
+          <button type="button" class="sb-mini" (click)="$event.stopPropagation(); $event.preventDefault(); newPage(p.id)"
+            aria-label="Add a page inside" title="Add a page inside"><app-icon name="plus" [size]="15" /></button>
+        </span>
+        @if (menuFor() === p.id) {
+          <div class="menu sb-row-menu" role="menu" (click)="$event.stopPropagation(); $event.preventDefault()" animate.enter="menu-in">
+            <button role="menuitem" class="menu-item" (click)="favorite(p)"><app-icon name="star" [size]="16" />{{ p.favorite ? 'Remove from favorites' : 'Add to favorites' }}</button>
+            <button role="menuitem" class="menu-item" (click)="duplicate(p)"><app-icon name="copy" [size]="16" />Duplicate</button>
+            <button role="menuitem" class="menu-item" (click)="menuFor.set(null); newPage(p.id)"><app-icon name="file-plus" [size]="16" />Add a page inside</button>
+            @if (p.parentId) {
+              <button role="menuitem" class="menu-item" (click)="menuFor.set(null); notes.movePage(p.id, null)"><app-icon name="arrow-left" [size]="16" />Move to top level</button>
+            }
+            <div class="menu-sep"></div>
+            <button role="menuitem" class="menu-item danger" (click)="trash(p)"><app-icon name="trash" [size]="16" />Move to trash</button>
+          </div>
+        }
+      </div>
+      @if (open && kids.length) {
+        <ng-container *ngTemplateOutlet="treeTpl; context: { $implicit: kids, depth: depth + 1 }" />
+      }
+    </div>
+  }
+</ng-template>

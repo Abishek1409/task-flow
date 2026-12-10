@@ -1,0 +1,203 @@
+@if (page(); as p) {
+  <div class="pg" [class.wide]="p.fullWidth">
+    <header class="pg-bar">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        @for (c of crumbs(); track c.id) {
+          <a class="crumb" [routerLink]="['/p', c.id]"><app-icon [name]="c.icon" [size]="14" />{{ c.title || 'Untitled' }}</a>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+        }
+        <span class="crumb current"><app-icon [name]="p.icon" [size]="14" />{{ p.title || 'Untitled' }}</span>
+      </nav>
+      <div class="pg-tools">
+        <span class="pg-saved" [attr.data-state]="notes.syncState()">{{ notes.syncState() === 'saving' ? 'Saving' : notes.syncState() === 'offline' ? 'Offline' : 'Edited ' + edited() }}</span>
+        @if (!p.trashed) {
+          <app-voice-input label="into this page" (transcript)="dictate($event)" />
+          <button type="button" class="btn-ai" [class.on]="aiOpen()" (click)="aiOpen.set(!aiOpen())" [attr.aria-expanded]="aiOpen()">
+            <app-icon name="sparkle" [size]="16" />Ask AI
+          </button>
+          <button type="button" class="tool" (click)="toggleFavorite()" [class.on]="p.favorite"
+            [attr.aria-pressed]="p.favorite" [attr.aria-label]="p.favorite ? 'Remove from favorites' : 'Add to favorites'" [title]="p.favorite ? 'Favorite' : 'Add to favorites'">
+            <app-icon name="star" [size]="18" />
+          </button>
+          <div class="rel">
+            <button type="button" class="tool" (click)="$event.stopPropagation(); pageMenu.set(!pageMenu()); notebookPicker.set(false)"
+              aria-label="Page options" aria-haspopup="menu" [attr.aria-expanded]="pageMenu()"><app-icon name="more" [size]="18" /></button>
+            @if (pageMenu()) {
+              <div class="menu right" role="menu" (click)="$event.stopPropagation()" animate.enter="menu-in">
+                <button role="menuitem" class="menu-item" (click)="toggleWidth()"><app-icon name="expand" [size]="16" />{{ p.fullWidth ? 'Normal width' : 'Full width' }}</button>
+                <button role="menuitem" class="menu-item" (click)="duplicate()"><app-icon name="copy" [size]="16" />Duplicate</button>
+                <button role="menuitem" class="menu-item" (click)="newSubpage(); pageMenu.set(false)"><app-icon name="file-plus" [size]="16" />Add a page inside</button>
+                <button role="menuitem" class="menu-item" (click)="notebookPicker.set(!notebookPicker())"><app-icon name="notebook" [size]="16" />Add to a notebook<app-icon class="end" name="chevron-right" [size]="14" /></button>
+                @if (notebookPicker()) {
+                  <div class="menu-sub">
+                    @for (nb of notes.notebooks(); track nb.id) {
+                      <button role="menuitem" class="menu-item" (click)="addToNotebook(nb.id)">{{ nb.title || 'Untitled notebook' }}</button>
+                    }
+                    <button role="menuitem" class="menu-item" (click)="addToNotebook(null)"><app-icon name="plus" [size]="15" />New notebook</button>
+                  </div>
+                }
+                <div class="menu-sep"></div>
+                <button role="menuitem" class="menu-item" (click)="copyMarkdown()"><app-icon name="copy" [size]="16" />Copy as Markdown</button>
+                <button role="menuitem" class="menu-item" (click)="exportMarkdown()"><app-icon name="download" [size]="16" />Export Markdown</button>
+                <div class="menu-sep"></div>
+                <button role="menuitem" class="menu-item danger" (click)="trash()"><app-icon name="trash" [size]="16" />Move to trash</button>
+                <div class="menu-foot mono">{{ words() }} words</div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </header>
+
+    @if (p.trashed) {
+      <div class="pg-banner" role="status">
+        This page is in the trash.
+        <button type="button" class="btn sm" (click)="restore()"><app-icon name="restore" [size]="15" />Restore</button>
+        <button type="button" class="btn-danger sm" (click)="deleteForever()">Delete forever</button>
+      </div>
+    }
+
+    @if (aiOpen()) {
+      <section class="ai-panel" aria-label="AI writing help" animate.enter="tf-enter">
+        @if (aiResult(); as r) {
+          <div class="ai-result">
+            <div class="ai-result-head">
+              <app-icon name="sparkle" [size]="16" /><span>AI draft</span>
+            </div>
+            <app-answer [text]="r.text" />
+            <div class="ai-result-actions">
+              <button type="button" class="btn-primary sm" (click)="insertAi('below')"><app-icon name="plus" [size]="15" />Insert</button>
+              @if (r.action === 'improve') {
+                <button type="button" class="btn sm" (click)="insertAi('replace')">{{ r.targetId ? 'Replace block' : 'Replace page' }}</button>
+              }
+              <button type="button" class="btn-ghost sm" (click)="runAi(r.action)"><app-icon name="refresh" [size]="15" />Try again</button>
+              <button type="button" class="btn-ghost sm" (click)="aiResult.set(null)">Discard</button>
+            </div>
+          </div>
+        } @else if (aiBusy()) {
+          <div class="ai-busy" role="status"><span class="ai-spark" aria-hidden="true"></span>Writing<span class="sk sk-line w60"></span><span class="sk sk-line w40"></span></div>
+        } @else {
+          <form class="ai-ask" (submit)="$event.preventDefault(); askAi()">
+            <app-icon name="sparkle" [size]="16" />
+            <input type="text" [value]="aiPrompt()" (input)="aiPrompt.set($any($event.target).value)" placeholder="Ask AI to write, rewrite or answer about this page" aria-label="Ask AI">
+            <button type="submit" class="tool" [disabled]="!aiPrompt().trim()" aria-label="Send"><app-icon name="send" [size]="16" /></button>
+          </form>
+          <div class="ai-chips">
+            @for (a of aiActions; track a.action) {
+              <button type="button" class="chip" (click)="runAi(a.action)"><app-icon [name]="a.icon" [size]="15" />{{ a.label }}</button>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <article class="doc" [class.readonly]="p.trashed">
+      <div class="doc-head">
+        <div class="rel">
+          <button type="button" class="doc-icon" (click)="$event.stopPropagation(); iconPicker.set(!iconPicker())" [disabled]="p.trashed"
+            aria-label="Change page icon" [attr.aria-expanded]="iconPicker()"><app-icon [name]="p.icon" [size]="30" [stroke]="1.5" /></button>
+          @if (iconPicker()) {
+            <div class="menu icon-grid" (click)="$event.stopPropagation()" animate.enter="menu-in" role="listbox" aria-label="Icons">
+              @for (ic of icons; track ic) {
+                <button type="button" class="icon-cell" [class.on]="ic === p.icon" (click)="setIcon(ic)" role="option" [attr.aria-selected]="ic === p.icon" [attr.aria-label]="ic">
+                  <app-icon [name]="ic" [size]="20" />
+                </button>
+              }
+            </div>
+          }
+        </div>
+        <h1 class="page-title" [appEditable]="p.title" (textChange)="setTitle($event)" (keydown)="titleKey($event)"
+          data-placeholder="Untitled" [attr.contenteditable]="p.trashed ? 'false' : editMode" aria-label="Page title"></h1>
+      </div>
+
+      <div class="blocks" (dragover)="$event.preventDefault()" (drop)="drop($event)">
+        @for (b of blocks(); track b.id) {
+          <div class="blk" [attr.data-block]="b.id" [attr.data-type]="b.type" [style.--indent]="b.indent ?? 0"
+            [class.checked]="b.type === 'todo' && b.checked" [class.dragging]="dragId() === b.id"
+            [class.drop-before]="dropAt()?.id === b.id && !dropAt()?.after" [class.drop-after]="dropAt()?.id === b.id && dropAt()?.after"
+            (dragover)="dragOver($event, b)" (dragend)="dragEnd()">
+            @if (!p.trashed) {
+              <div class="blk-gutter">
+                <button type="button" class="blk-btn" (click)="addBelow(b.id)" aria-label="Add a block below" title="Add a block below"><app-icon name="plus" [size]="16" /></button>
+                <button type="button" class="blk-btn grip" draggable="true" (dragstart)="dragStart($event, b)" (click)="toggleHandleMenu(b.id, $event)"
+                  aria-label="Drag to move, click for options" title="Drag to move, click for options" aria-haspopup="menu"><app-icon name="grip" [size]="16" [stroke]="2.6" /></button>
+                @if (handleMenu() === b.id) {
+                  <div class="menu blk-menu" role="menu" (click)="$event.stopPropagation()" animate.enter="menu-in">
+                    <div class="menu-label">Turn into</div>
+                    <div class="turn-grid">
+                      @for (m of blockMenuItems; track m.type) {
+                        <button role="menuitem" class="menu-item" [class.on]="m.type === b.type" (click)="turnInto(b.id, m.type)"><app-icon [name]="m.icon" [size]="15" />{{ m.label }}</button>
+                      }
+                    </div>
+                    <div class="menu-sep"></div>
+                    <button role="menuitem" class="menu-item" (click)="duplicateBlock(b.id)"><app-icon name="copy" [size]="15" />Duplicate</button>
+                    <button role="menuitem" class="menu-item danger" (click)="deleteBlock(b.id)"><app-icon name="trash" [size]="15" />Delete</button>
+                  </div>
+                }
+              </div>
+            }
+
+            @switch (b.type) {
+              @case ('divider') { <hr class="blk-hr" /> }
+              @case ('todo') {
+                <button type="button" class="todo-box" role="checkbox" [attr.aria-checked]="!!b.checked" (click)="toggleTodo(b)" [disabled]="p.trashed" aria-label="Done">
+                  @if (b.checked) { <app-icon name="check" [size]="14" [stroke]="2.5" /> }
+                </button>
+              }
+              @case ('bullet') { <span class="blk-marker dot" aria-hidden="true"></span> }
+              @case ('number') { <span class="blk-marker num mono" aria-hidden="true">{{ numbers().get(b.id) }}.</span> }
+              @case ('callout') { <span class="blk-marker callout-icon" aria-hidden="true"><app-icon name="bulb" [size]="18" /></span> }
+            }
+            @if (b.type !== 'divider') {
+              <div class="blk-text" [appEditable]="b.text" (textChange)="onText(b, $event)" (keydown)="onKey($event, b)"
+                (focus)="onFocus(b)" (paste)="onPaste($event, b)" [attr.data-placeholder]="placeholder(b)"
+                [attr.contenteditable]="p.trashed ? 'false' : editMode"
+                [attr.role]="'textbox'" [attr.aria-multiline]="true" [attr.aria-label]="b.type === 'p' ? 'Text' : b.type"></div>
+            }
+
+            @if (slash()?.blockId === b.id) {
+              <div class="menu slash" role="listbox" aria-label="Insert a block" animate.enter="menu-in">
+                @for (item of slashItems(); track item.label; let i = $index) {
+                  @if (i === 0 || item.kind !== slashItems()[i - 1].kind) {
+                    <div class="menu-label">{{ item.kind === 'ai' ? 'AI' : 'Blocks' }}</div>
+                  }
+                  <button type="button" class="menu-item two" role="option" [class.active]="i === slash()!.index" [attr.aria-selected]="i === slash()!.index"
+                    (mousedown)="$event.preventDefault(); chooseSlash(item)">
+                    <span class="slash-icon"><app-icon [name]="item.icon" [size]="16" /></span>
+                    <span><b>{{ item.label }}</b><small>{{ item.hint }}</small></span>
+                  </button>
+                } @empty {
+                  <div class="menu-label">No matches</div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      @if (!p.trashed) {
+        <div class="doc-tail" (click)="clickTail()" aria-hidden="true"></div>
+      }
+
+      @if (subpages().length || !p.trashed) {
+        <section class="subpages" aria-label="Pages inside">
+          @for (c of subpages(); track c.id) {
+            <a class="subpage" [routerLink]="['/p', c.id]"><app-icon [name]="c.icon" [size]="16" /><span>{{ c.title || 'Untitled' }}</span></a>
+          }
+          @if (!p.trashed) {
+            <button type="button" class="subpage add" (click)="newSubpage()"><app-icon name="plus" [size]="16" /><span>Add a page inside</span></button>
+          }
+        </section>
+      }
+    </article>
+  </div>
+} @else if (notes.loaded()) {
+  <div class="missing">
+    <app-icon name="page" [size]="28" />
+    <h1>This page does not exist</h1>
+    <p class="muted">It may have been deleted forever, or the link is wrong.</p>
+    <a class="btn" routerLink="/home">Back to home</a>
+  </div>
+} @else {
+  <div class="pg"><div class="doc"><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk sk-line w80"></div><div class="sk sk-line w60"></div></div></div>
+}

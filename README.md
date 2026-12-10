@@ -1,8 +1,40 @@
-# Task Management Tool
+# Margin
 
-A comprehensive task management application built with Angular 20, featuring user authentication, task organization, and a modern, responsive UI.
+Margin is an advanced notes app: pages you write like in Notion, and notebooks where AI answers only
+from the sources you give it, like Google NotebookLM. It grew out of the TaskFlow task manager, so tasks,
+voice input and the secure account system are all still here.
+
+Same stack as before: Angular 20 (standalone components, signals), Vercel Functions in `api/`,
+Upstash Redis for storage and Groq for Whisper voice input and the language model.
 
 ## ✨ Features
+
+### 📝 Pages (the Notion side)
+- **Block editor**: text, three heading sizes, bulleted and numbered lists, to dos, quotes, callouts, code and dividers
+- **Slash menu**: type `/` on an empty line to insert any block or run an AI action
+- **Markdown shortcuts**: `#`, `##`, `###`, `-`, `1.`, `[]`, `>`, `!` (callout), ` ``` ` and `---`
+- **Keyboard first**: Enter splits, Backspace merges, Tab and Shift+Tab nest lists, arrow keys move between blocks,
+  Ctrl+Shift+Up or Down moves a block, Ctrl+Enter ticks a to do, Shift+Enter adds a line break
+- **Drag handles** to reorder blocks, and a block menu to turn a block into another type, duplicate or delete it
+- **Nested pages** in a sidebar tree: drag a page onto another to nest it, favorites, breadcrumbs, pages inside pages
+- **Templates**: meeting notes, daily journal, project brief, reading notes, lecture notes
+- **Paste Markdown** and it becomes real blocks; **export** any page as a Markdown file or copy it
+- **Trash** with restore, **full width** pages, page icons, word count
+- **Command palette**: Ctrl+K (Cmd+K on a Mac) searches every page and runs actions
+- **Ask AI on a page**: summarise, continue writing, improve writing, find action items, explain, outline, or ask anything
+- **Dictation** into any page with the existing Whisper voice input
+
+### 📚 Notebooks (the NotebookLM side)
+- **Sources**: paste text, upload text, Markdown, CSV, JSON or HTML files, or add your own pages (they stay live)
+- **Grounded chat**: answers use only the ticked sources and cite them with numbered chips; click a chip to read
+  the passage and open it highlighted inside the source
+- **Studio**: one click summary, study guide with quiz, FAQ, briefing doc, timeline, flashcards you can flip,
+  and an audio overview script read aloud by your device in two voices
+- **Save to page**: keep any answer or studio result as a normal page
+- Retrieval runs on the server (BM25 ranking over source passages), so only the most relevant passages are sent to the model
+
+### ✅ Tasks (from TaskFlow)
+Everything below still works, now under **Tasks** in the sidebar.
 
 ### 🔐 Authentication System
 - **User Registration**: Create new accounts with email, username, and password
@@ -44,8 +76,10 @@ A comprehensive task management application built with Angular 20, featuring use
 
 ### 🎨 Design
 
-Built with tasteskill's dealt system: "Soot and lime" palette, Mona Sans + Geist Mono (self-hosted),
-soft 8/12/20 radius, 44px touch targets, one filled action per view.
+Built with tasteskill's dealt system ("Soot and lime" palette, Mona Sans + Geist Mono, soft 8/12/20 radius)
+plus the minimalist-ui rules for workspace tools: warm monochrome, 1px hairlines, almost no shadows, one accent.
+Dark and light themes (follows the system by default, switch it from the account menu or Ctrl+K).
+All notes styles live in `src/notes.css`.
 
 ### 🎨 Modern UI/UX
 - **Responsive Design**: Works seamlessly on desktop, tablet, and mobile
@@ -187,9 +221,11 @@ Before the first deploy of this version, in the Vercel dashboard for the project
 
 1. **Storage → Connect Database → Upstash for Redis** (free tier) → connect it to this project.
    This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
-2. For accurate voice input (Whisper): create a free API key at console.groq.com and add it under
-   **Settings → Environment Variables** as `GROQ_API_KEY`. Without it, voice input falls back to
-   the browser's live recognition.
+2. For AI answers and accurate voice input: create a free API key at console.groq.com and add it under
+   **Settings → Environment Variables** as `GROQ_API_KEY`. The same key powers Whisper voice input and
+   the notes AI (model `llama-3.3-70b-versatile`, change it with `GROQ_CHAT_MODEL`). Without a key,
+   notebook chat still works in "passages mode" (it shows the best matching passages with citations),
+   page writing help is switched off, and voice input falls back to the browser's live recognition.
 3. Redeploy (or push to `main`).
 
 `vercel.json` sets the build command, the output folder (`dist/taskmanagement/browser`), sends
@@ -235,4 +271,17 @@ For support and questions:
 
 ---
 
-**Built with ❤️ using Angular 20 and modern web technologies**
+## 🔌 API
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET/PUT /api/notes` | All pages and notebooks, with a revision number so two devices never overwrite each other |
+| `GET/POST/DELETE /api/sources` | Notebook source text, stored one key per source |
+| `GET/POST /api/ai` | Grounded chat, studio items and page writing help through Groq |
+| `/api/tasks`, `/api/auth/*`, `/api/transcribe` | Unchanged from TaskFlow |
+
+Every write is re validated on the server (ids, block types, sizes, control characters), uses the same CSRF
+header check as before, and is rate limited per user. AI answers render through Angular templates only,
+never `innerHTML`, so model output can not inject markup. Deleting an account also deletes its notes and sources.
+
+**Built with Angular 20 and modern web technologies**

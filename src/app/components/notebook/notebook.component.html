@@ -1,0 +1,303 @@
+@if (nb(); as n) {
+  <div class="nbk" (click)="popover.set(null)">
+    <header class="nbk-head">
+      <span class="nbk-badge"><app-icon name="notebook" [size]="20" /></span>
+      <div class="nbk-titles">
+        <input class="nb-title" [value]="n.title" (change)="rename($any($event.target).value)" (input)="rename($any($event.target).value)"
+          placeholder="Untitled notebook" aria-label="Notebook name" maxlength="120">
+        <input class="nb-desc" [value]="n.description" (change)="describe($any($event.target).value)"
+          placeholder="What is this notebook about? (optional)" aria-label="Notebook description" maxlength="400">
+      </div>
+      <div class="nbk-head-tools">
+        @if (ai.available() === false) {
+          <span class="ai-off" title="Add GROQ_API_KEY in Vercel to get written answers">Passages mode</span>
+        }
+        <button type="button" class="tool" (click)="remove()" aria-label="Delete notebook" title="Delete notebook"><app-icon name="trash" [size]="18" /></button>
+      </div>
+    </header>
+
+    <nav class="nbk-tabs" aria-label="Notebook panels">
+      <button type="button" [class.on]="tab() === 'sources'" (click)="tab.set('sources')">Sources <span class="mono">{{ n.sources.length }}</span></button>
+      <button type="button" [class.on]="tab() === 'chat'" (click)="tab.set('chat')">Chat</button>
+      <button type="button" [class.on]="tab() === 'studio'" (click)="tab.set('studio')">Studio</button>
+    </nav>
+
+    <div class="nbk-grid" [attr.data-tab]="tab()">
+      <!-- Sources -->
+      <section class="pane pane-sources" aria-labelledby="src-h">
+        <div class="pane-head">
+          <h2 id="src-h">Sources</h2>
+          <button type="button" class="btn sm" (click)="openAdd()"><app-icon name="plus" [size]="15" />Add</button>
+        </div>
+        @if (n.sources.length) {
+          <label class="src-all">
+            <input type="checkbox" [checked]="allOn()" (change)="notes.setAllSources(n.id, !allOn())">
+            <span>Use all sources</span>
+            <span class="mono muted">{{ enabled().length }}/{{ n.sources.length }}</span>
+          </label>
+          <ul class="src-list">
+            @for (s of n.sources; track s.id) {
+              <li class="src" [class.off]="!s.enabled">
+                <input type="checkbox" [checked]="s.enabled" (change)="notes.toggleSource(n.id, s.id)" [attr.aria-label]="'Use ' + s.title">
+                <button type="button" class="src-open" (click)="openSource(s.id)">
+                  <app-icon [name]="sourceIcon(s.kind)" [size]="16" />
+                  <span class="src-title">{{ s.title }}</span>
+                  <span class="src-meta mono">{{ s.kind === 'page' ? 'page' : s.words + ' words' }}</span>
+                </button>
+                <button type="button" class="src-x" (click)="removeSource(s.id, s.title)" [attr.aria-label]="'Remove ' + s.title"><app-icon name="x" [size]="14" /></button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="src-empty">
+            <p><b>Add what you want to learn from.</b> Paste notes or an article, upload text files, or pick pages you wrote. Answers will only use these.</p>
+            <div class="src-empty-actions">
+              <button type="button" class="btn-primary sm" (click)="openAdd('paste')"><app-icon name="text" [size]="15" />Paste text</button>
+              <button type="button" class="btn sm" (click)="openAdd('upload')"><app-icon name="upload" [size]="15" />Upload</button>
+              <button type="button" class="btn sm" (click)="openAdd('pages')"><app-icon name="page" [size]="15" />My pages</button>
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- Chat -->
+      <section class="pane pane-chat" aria-label="Chat with your sources">
+        <div class="thread" #thread>
+          @if (!n.chat.length && !pending()) {
+            <div class="chat-intro">
+              <h2>Ask your sources</h2>
+              <p class="muted">
+                @if (enabled().length) {
+                  Answers come only from {{ enabled().length }} {{ enabled().length === 1 ? 'source' : 'sources' }}, with numbered citations you can open.
+                } @else {
+                  Add a source on the left, then ask anything about it.
+                }
+              </p>
+              @if (suggestions().length) {
+                <div class="suggest">
+                  @for (s of suggestions(); track s) {
+                    <button type="button" class="suggest-btn" (click)="send(s)"><app-icon name="sparkle" [size]="15" />{{ s }}</button>
+                  }
+                </div>
+              }
+            </div>
+          }
+          @for (m of n.chat; track m.id) {
+            <div class="msg" [class.user]="m.role === 'user'" animate.enter="tf-enter">
+              @if (m.role === 'user') {
+                <div class="bubble-user">{{ m.text }}</div>
+              } @else {
+                <div class="msg-ai">
+                  <app-answer [text]="m.text" [citations]="m.citations" (cite)="showCitation($event)" />
+                  <div class="msg-tools">
+                    <button type="button" class="mini-btn" (click)="saveToPage('Note: ' + (n.title || 'notebook'), m.text, m.citations)"><app-icon name="file-plus" [size]="14" />Save to page</button>
+                    <button type="button" class="mini-btn" (click)="copy(m.text)"><app-icon name="copy" [size]="14" />Copy</button>
+                    @if (m.citations.length) { <span class="mono muted">{{ m.citations.length }} {{ m.citations.length === 1 ? 'citation' : 'citations' }}</span> }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          @if (pending()) {
+            <div class="msg"><div class="msg-ai thinking" role="status"><span class="ai-spark" aria-hidden="true"></span>Reading your sources<span class="sk sk-line w80"></span><span class="sk sk-line w60"></span></div></div>
+          }
+        </div>
+
+        <form class="ask" (submit)="$event.preventDefault(); send()">
+          <textarea #askBox rows="1" [value]="question()" (input)="question.set($any($event.target).value)" (keydown)="askKey($event)"
+            [placeholder]="enabled().length ? 'Ask about your sources' : 'Add a source to start'" aria-label="Your question" maxlength="2000"></textarea>
+          <div class="ask-tools">
+            @if (n.chat.length) {
+              <button type="button" class="mini-btn" (click)="clearChat()"><app-icon name="broom" [size]="14" />Clear</button>
+            }
+            <span class="ask-count mono muted">{{ enabled().length }} {{ enabled().length === 1 ? 'source' : 'sources' }}</span>
+            <app-voice-input label="your question" (transcript)="dictated($event)" />
+            <button type="submit" class="send" [disabled]="!question().trim() || asking()" aria-label="Send question"><app-icon name="send" [size]="18" /></button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Studio -->
+      <section class="pane pane-studio" aria-labelledby="studio-h">
+        <div class="pane-head"><h2 id="studio-h">Studio</h2></div>
+        <input class="studio-focus" [value]="focus()" (input)="focus.set($any($event.target).value)" placeholder="Optional focus, for example chapter 3" aria-label="Focus for studio outputs">
+        <div class="studio-grid">
+          @for (item of studioItems; track item.kind) {
+            <button type="button" class="studio-tile" (click)="generate(item.kind)" [disabled]="!!studioBusy()" [class.busy]="studioBusy() === item.kind">
+              <app-icon [name]="item.icon" [size]="18" />
+              <b>{{ item.label }}</b>
+              <small>{{ studioBusy() === item.kind ? 'Creating' : item.hint }}</small>
+            </button>
+          }
+        </div>
+
+        @if (outputs().length) {
+          <h3 class="studio-h">Created</h3>
+          <ul class="outputs">
+            @for (o of outputs(); track o.id) {
+              <li class="output" [class.open]="openOutput() === o.id">
+                <button type="button" class="output-head" (click)="toggleOutput(o.id)" [attr.aria-expanded]="openOutput() === o.id">
+                  <app-icon [name]="studioIcon(o.kind)" [size]="16" />
+                  <span>{{ o.title }}</span>
+                  <span class="mono muted">{{ time(o.at) }}</span>
+                  <app-icon class="chev" name="chevron-down" [size]="15" />
+                </button>
+                @if (openOutput() === o.id) {
+                  <div class="output-body">
+                    @if (o.kind === 'flashcards' && cards(o.text).length) {
+                      @let deck = cards(o.text);
+                      <div class="flash">
+                        <button type="button" class="flash-card" [class.flipped]="flipped()" (click)="flipped.set(!flipped())" aria-live="polite">
+                          <span class="flash-side front"><small>Question {{ cardIndex() + 1 }} of {{ deck.length }}</small>{{ deck[cardIndex()].q }}</span>
+                          <span class="flash-side back"><small>Answer</small>{{ deck[cardIndex()].a }}</span>
+                        </button>
+                        <div class="flash-nav">
+                          <button type="button" class="tool" (click)="nextCard(deck.length, -1)" aria-label="Previous card"><app-icon name="chevron-left" [size]="18" /></button>
+                          <span class="mono muted">Tap the card to flip</span>
+                          <button type="button" class="tool" (click)="nextCard(deck.length, 1)" aria-label="Next card"><app-icon name="chevron-right" [size]="18" /></button>
+                        </div>
+                      </div>
+                    } @else if (o.kind === 'podcast' && script(o.text).length) {
+                      @let lines = script(o.text);
+                      <div class="pod">
+                        @if (speechSupported) {
+                          <div class="pod-bar">
+                            <button type="button" class="pod-play" (click)="play(o)" [attr.aria-label]="speaking()?.outputId === o.id && !speaking()?.paused ? 'Pause' : 'Play'">
+                              <app-icon [name]="speaking()?.outputId === o.id && !speaking()?.paused ? 'pause' : 'play'" [size]="18" />
+                            </button>
+                            @if (speaking()?.outputId === o.id) {
+                              <button type="button" class="tool" (click)="stopSpeech()" aria-label="Stop"><app-icon name="stop" [size]="16" /></button>
+                            }
+                            <span class="muted">Read aloud by your device in two voices</span>
+                          </div>
+                        }
+                        <ol class="pod-lines">
+                          @for (l of lines; track $index) {
+                            <li [class.now]="speaking()?.outputId === o.id && speaking()?.line === $index" [class.b]="l.speaker !== lines[0].speaker">
+                              <b>{{ l.speaker }}</b>{{ l.text }}
+                            </li>
+                          }
+                        </ol>
+                      </div>
+                    } @else {
+                      <app-answer [text]="o.text" [citations]="o.citations" (cite)="showCitation($event)" />
+                    }
+                    <div class="msg-tools">
+                      <button type="button" class="mini-btn" (click)="saveToPage(o.title + ': ' + (n.title || 'notebook'), o.text, o.citations)"><app-icon name="file-plus" [size]="14" />Save to page</button>
+                      <button type="button" class="mini-btn" (click)="copy(o.text)"><app-icon name="copy" [size]="14" />Copy</button>
+                      <button type="button" class="mini-btn" (click)="removeOutput(o.id)"><app-icon name="trash" [size]="14" />Remove</button>
+                    </div>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="studio-note muted">Each item uses the ticked sources. Save the ones you like as pages.</p>
+        }
+      </section>
+    </div>
+
+    @if (popover(); as pop) {
+      <div class="cite-pop" [style.top.px]="pop.top" [style.left.px]="pop.left" (click)="$event.stopPropagation()" role="dialog" aria-label="Cited passage" animate.enter="menu-in">
+        <div class="cite-pop-head"><span class="cite on">{{ pop.c.n }}</span><b>{{ pop.c.title }}</b></div>
+        <p class="cite-pop-text">{{ pop.c.excerpt }}</p>
+        <button type="button" class="mini-btn" (click)="openSource(pop.c.sourceId, pop.c.excerpt)"><app-icon name="external" [size]="14" />Open in source</button>
+      </div>
+    }
+  </div>
+
+  <!-- Add sources -->
+  @if (addOpen()) {
+    <div class="tf-modal-backdrop" (click)="addOpen.set(false)" animate.leave="tf-leave">
+      <div class="tf-modal sheet" role="dialog" aria-modal="true" aria-labelledby="add-h" (click)="$event.stopPropagation()" (keydown.escape)="addOpen.set(false)">
+        <header class="sheet-head">
+          <h2 id="add-h">Add sources</h2>
+          <button type="button" class="icon-btn" (click)="addOpen.set(false)" aria-label="Close"><app-icon name="x" [size]="18" /></button>
+        </header>
+        <div class="seg" role="tablist">
+          <button type="button" role="tab" [attr.aria-selected]="addTab() === 'paste'" [class.on]="addTab() === 'paste'" (click)="addTab.set('paste')"><app-icon name="text" [size]="15" />Paste text</button>
+          <button type="button" role="tab" [attr.aria-selected]="addTab() === 'upload'" [class.on]="addTab() === 'upload'" (click)="addTab.set('upload')"><app-icon name="upload" [size]="15" />Upload files</button>
+          <button type="button" role="tab" [attr.aria-selected]="addTab() === 'pages'" [class.on]="addTab() === 'pages'" (click)="addTab.set('pages')"><app-icon name="page" [size]="15" />My pages</button>
+        </div>
+
+        @switch (addTab()) {
+          @case ('paste') {
+            <div class="form-group">
+              <label class="form-label" for="src-title">Title</label>
+              <input id="src-title" class="form-input" [value]="pasteTitle()" (input)="pasteTitle.set($any($event.target).value)" placeholder="For example, Chapter 4 lecture notes" maxlength="160">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="src-text">Text</label>
+              <textarea id="src-text" class="form-textarea tall" [value]="pasteText()" (input)="pasteText.set($any($event.target).value)" placeholder="Paste an article, transcript, notes or a chapter"></textarea>
+              <span class="form-help">{{ pasteText() ? wordsIn(pasteText()) + ' words' : 'Up to about 50,000 words per source' }}</span>
+            </div>
+            <footer class="sheet-foot">
+              <button type="button" class="btn-ghost" (click)="addOpen.set(false)">Cancel</button>
+              <button type="button" class="btn-primary" (click)="addPasted()" [disabled]="!!uploading().length || !pasteText().trim()">{{ uploading().length ? 'Adding' : 'Add source' }}</button>
+            </footer>
+          }
+          @case ('upload') {
+            <label class="drop" [class.over]="dragOver()" (dragover)="$event.preventDefault(); dragOver.set(true)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
+              <app-icon name="upload" [size]="26" />
+              <b>Drop files here or choose them</b>
+              <small>Text, Markdown, CSV, JSON or HTML, up to 1.5 MB each. For PDF or Word, paste the text instead.</small>
+              <input type="file" multiple [accept]="fileTypes" (change)="onFiles($any($event.target).files); $any($event.target).value = ''">
+            </label>
+            @if (uploading().length) {
+              <ul class="uploading">
+                @for (u of uploading(); track u) { <li><span class="ai-spark" aria-hidden="true"></span>{{ u }}</li> }
+              </ul>
+            }
+          }
+          @case ('pages') {
+            @if (availablePages().length) {
+              <ul class="pick-list">
+                @for (p of availablePages(); track p.id) {
+                  <li>
+                    <label class="pick">
+                      <input type="checkbox" [checked]="pagePick().has(p.id)" (change)="togglePick(p.id)">
+                      <app-icon [name]="p.icon" [size]="16" />
+                      <span>{{ pageTitle(p) }}</span>
+                    </label>
+                  </li>
+                }
+              </ul>
+              <footer class="sheet-foot">
+                <span class="muted">Pages stay live: edits show up in answers.</span>
+                <button type="button" class="btn-primary" (click)="addPages()" [disabled]="!pagePick().size">Add {{ pagePick().size || '' }} {{ pagePick().size === 1 ? 'page' : 'pages' }}</button>
+              </footer>
+            } @else {
+              <div class="empty-mini"><app-icon name="page" [size]="22" /><p>Every page is already in this notebook, or you have no pages yet.</p></div>
+            }
+          }
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Source reader -->
+  @if (reader(); as r) {
+    <div class="tf-modal-backdrop" (click)="reader.set(null)" animate.leave="tf-leave">
+      <div class="tf-modal sheet reader" role="dialog" aria-modal="true" aria-labelledby="reader-h" (click)="$event.stopPropagation()" (keydown.escape)="reader.set(null)">
+        <header class="sheet-head">
+          <h2 id="reader-h">{{ r.title }}</h2>
+          <button type="button" class="icon-btn" (click)="reader.set(null)" aria-label="Close"><app-icon name="x" [size]="18" /></button>
+        </header>
+        @if (readerLoading()) {
+          <div class="sk sk-line"></div><div class="sk sk-line w80"></div><div class="sk sk-line w60"></div>
+        } @else {
+          @let parts = readerParts();
+          <div class="reader-text">{{ parts.before }}@if (parts.mark) {<mark>{{ parts.mark }}</mark>}{{ parts.after }}</div>
+        }
+      </div>
+    </div>
+  }
+} @else if (notes.loaded()) {
+  <div class="missing">
+    <app-icon name="notebook" [size]="28" />
+    <h1>This notebook does not exist</h1>
+    <p class="muted">It may have been deleted.</p>
+    <a class="btn" routerLink="/home">Back to home</a>
+  </div>
+}

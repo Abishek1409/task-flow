@@ -213,7 +213,7 @@ export class ProfileComponent implements OnInit {
   }
 
   onBackToDashboard(): void {
-    this.router.navigate(['/dashboard']);
+    this.router.navigate(['/home']);
   }
 
   onLogout(): void {

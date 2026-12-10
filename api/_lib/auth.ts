@@ -48,7 +48,10 @@ export const keys = {
   email: (email: string) => `email:${email}`,
   session: (hash: string) => `sess:${hash}`,
   userSessions: (id: string) => `usess:${id}`,
-  tasks: (id: string) => `tasks:${id}`
+  tasks: (id: string) => `tasks:${id}`,
+  notes: (id: string) => `notes:${id}`,
+  source: (userId: string, sourceId: string) => `src:${userId}:${sourceId}`,
+  userSources: (id: string) => `srcs:${id}`
 };
 
 // ---------- Passwords ----------

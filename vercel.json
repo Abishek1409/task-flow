@@ -82,6 +82,9 @@
   "functions": {
     "api/transcribe.ts": {
       "maxDuration": 60
+    },
+    "api/ai.ts": {
+      "maxDuration": 60
     }
   }
 }

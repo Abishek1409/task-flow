@@ -13,9 +13,9 @@ describe('App', () => {
     expect(TestBed.createComponent(App).componentInstance).toBeTruthy();
   });
 
-  it('hides the header when signed out', () => {
+  it('hides the workspace shell when signed out', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.app-header')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.shell')).toBeNull();
   });
 });

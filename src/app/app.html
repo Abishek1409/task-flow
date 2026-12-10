@@ -1,45 +1,27 @@
 <a class="skip-link" href="#main">Skip to content</a>
 @if (authService.isAuthenticated()) {
-  <header class="app-header">
-    <div class="wrap header-row">
-      <a class="brand" routerLink="/dashboard" aria-label="TaskFlow home">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-name">TaskFlow</span>
-      </a>
-
-      <nav class="header-nav" aria-label="Main">
-        <a class="nav-link" routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">
-          <app-icon name="grid" [size]="18" /><span>Tasks</span>
-        </a>
-        <a class="nav-link" routerLink="/profile" routerLinkActive="active" ariaCurrentWhenActive="page">
-          <app-icon name="user" [size]="18" /><span>Profile</span>
-        </a>
-      </nav>
-
-      <div class="header-right">
-        @if (syncLabel()) {
-          <span class="sync" [attr.data-state]="sync()" role="status" [title]="syncLabel()">
-            <app-icon [name]="sync() === 'offline' ? 'cloud-off' : 'cloud'" [size]="16" />
-            <span class="sync-text">{{ syncLabel() }}</span>
-          </span>
-        }
-        @if (authService.user(); as user) {
-          <span class="user-chip">
-            <img class="user-avatar" [src]="user.avatar" alt="">
-            <span class="user-name">{{ user.firstName }}</span>
-          </span>
-        }
-        <button type="button" class="icon-btn" (click)="onLogout()" aria-label="Sign out" title="Sign out">
-          <app-icon name="logout" [size]="18" />
+  <div class="shell" [class.collapsed]="ui.sidebarCollapsed()" [class.drawer]="ui.drawerOpen()">
+    <app-sidebar class="shell-side" />
+    <div class="shell-scrim" (click)="ui.drawerOpen.set(false)" aria-hidden="true"></div>
+    <main id="main" class="shell-main" tabindex="-1">
+      @if (ui.sidebarCollapsed()) {
+        <button type="button" class="shell-reveal icon-btn" (click)="ui.toggleSidebar()" aria-label="Show sidebar" title="Show sidebar (Ctrl \)">
+          <app-icon name="sidebar" [size]="18" />
         </button>
-      </div>
-    </div>
-  </header>
+      }
+      <button type="button" class="shell-burger icon-btn" (click)="ui.drawerOpen.set(true)" aria-label="Open menu">
+        <app-icon name="menu" [size]="18" />
+      </button>
+      <router-outlet />
+    </main>
+  </div>
+  <app-command-palette />
+  <app-trash />
+} @else {
+  <main id="main" class="app-main" tabindex="-1">
+    <router-outlet />
+  </main>
 }
-
-<main id="main" class="app-main" [class.with-header]="authService.isAuthenticated()" tabindex="-1">
-  <router-outlet />
-</main>
 
 <!-- Toasts: polite live region so screen readers announce them -->
 <div class="tf-toasts" role="status" aria-live="polite">
